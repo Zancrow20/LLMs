@@ -1,11 +1,8 @@
-import re
 import time
 import ollama
 
 MODELS = ["qwen3:8b", "gemma4:e4b"]
 CLIENT = ollama.Client(host="http://localhost:11434", trust_env=False)
-# модели иногда вставляют эмодзи, в репозитории их быть не должно
-NO_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 
 BENCHMARK_PROMPTS = [
     (
@@ -122,7 +119,6 @@ if __name__ == "__main__":
     with out.open("w", encoding="utf-8") as f:
         for m in MODELS:
             for r in evaluate_model(m):
-                r["text"] = NO_EMOJI.sub("", r["text"])
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
     print(f"\nПолные ответы: {out}")
 

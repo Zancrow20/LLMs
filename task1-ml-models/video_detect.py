@@ -9,6 +9,7 @@ DATA = Path(__file__).parent / "data"
 
 
 def load(name: str) -> YOLO:
+    DATA.mkdir(parents=True, exist_ok=True)
     return YOLO(DATA / name)
 
 
@@ -58,17 +59,22 @@ def detect_video(src, model_name="yolo26n.pt", device="mps", conf=0.4,
 
 
 if __name__ == "__main__":
+    DATA.mkdir(parents=True, exist_ok=True)
     videos = [p for ext in ("*.avi", "*.mp4", "*.mov") for p in sorted(DATA.glob(ext)) if "_out" not in p.stem]
-    for video in videos:
-        print(f"\n=== {video.name}: полный прогон + трекинг ===")
-        print(detect_video(video, out_path=DATA / f"{video.stem}_out.mp4", track=True))
+    if not videos:
+        print(f"Видео не найдены в {DATA}. Скачайте тестовое видео (см. README.md):\n"
+              f"  curl -L https://raw.githubusercontent.com/opencv/opencv/master/samples/data/vtest.avi -o {DATA / 'vtest.avi'}")
+    else:
+        for video in videos:
+            print(f"\n=== {video.name}: полный прогон + трекинг ===")
+            print(detect_video(video, out_path=DATA / f"{video.stem}_out.mp4", track=True))
 
-    video = videos[0]
-    print(f"\n=== Сравнения на первых 300 кадрах {video.name} ===")
-    for kw in [dict(), dict(device="cpu"), dict(model_name="yolo11n.pt"),
-               dict(model_name="yolo26s.pt"), dict(conf=0.25), dict(conf=0.6)]:
-        r = detect_video(video, max_frames=300, **kw)
-        print({k: r[k] for k in ("model", "device", "conf", "fps", "infer_ms", "det_per_frame", "mean_conf")})
+        video = videos[0]
+        print(f"\n=== Сравнения на первых 300 кадрах {video.name} ===")
+        for kw in [dict(), dict(device="cpu"), dict(model_name="yolo11n.pt"),
+                   dict(model_name="yolo26s.pt"), dict(conf=0.25), dict(conf=0.6)]:
+            r = detect_video(video, max_frames=300, **kw)
+            print({k: r[k] for k in ("model", "device", "conf", "fps", "infer_ms", "det_per_frame", "mean_conf")})
 
     print("\n=== Валидация на coco8 (демо подсчёта mAP) ===")
     for name, device in [("yolo26n.pt", "mps"), ("yolo26n.pt", "cpu"), ("yolo11n.pt", "cpu")]:

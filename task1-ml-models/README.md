@@ -2,19 +2,57 @@
 
 Пять задач на готовых предобученных моделях без дообучения: текст, изображения, аудио, видео, локальная LLM. Всё работает локально на MacBook (Apple M5, 24 ГБ unified memory, GPU через MPS / Metal).
 
+Репозиторий: https://github.com/Zancrow20/LLMs/tree/main/task1-ml-models
+
 ## Как запустить
+
+Установка зависимостей и подготовка тестовых данных (в git не хранятся):
 
 ```bash
 uv sync                                               # зависимости из pyproject.toml в корне репо
-uv run python task1-ml-models/text_sentiment.py       # 1. текст
-uv run python task1-ml-models/image_classify.py       # 2. изображения (нужен Imagenette, см. раздел 2)
-uv run python task1-ml-models/audio_stt.py            # 3. аудио (нужен ffmpeg)
-uv run python task1-ml-models/video_detect.py         # 4. видео
+mkdir -p task1-ml-models/data
+curl -L https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz | tar -xz -C task1-ml-models/data
+curl -L https://raw.githubusercontent.com/opencv/opencv/master/samples/data/vtest.avi -o task1-ml-models/data/vtest.avi
+```
+
+Запуск скриптов:
+
+```bash
+uv run python task1-ml-models/text_sentiment.py       # 1. текст (IMDB загружается автоматически)
+uv run python task1-ml-models/image_classify.py       # 2. изображения (требует Imagenette в data/)
+uv run python task1-ml-models/audio_stt.py            # 3. аудио (нужен ffmpeg; LibriSpeech загружается автоматически)
+uv run python task1-ml-models/video_detect.py         # 4. видео (vtest.avi в data/ + coco8 автоматически)
 ollama pull qwen3:8b && ollama pull gemma4:e4b
-uv run python task1-ml-models/llm_local.py            # 5. LLM (нужен ollama serve)
+uv run python task1-ml-models/llm_local.py            # 5. LLM (нужен запущенный ollama serve)
 ```
 
 Датасеты и веса скачиваются в `task1-ml-models/data/` и `~/.cache/huggingface` и в git не попадают.
+
+## Ход работы и флоу вайбкодинга
+
+**Этапы работы:**
+- **27 сентября:** разбор ТЗ и критериев, настройка окружения (`uv`, Python 3.12, PyTorch MPS), реализация и замеры четырёх ML-моделей (текст, изображения, аудио, видео) с разбором ошибок и фиксацией метрик.
+- **8–10 ноября:** приведение скриптов к переиспользуемому виду, реализация бенчмарка локальных LLM в Ollama (`qwen3:8b` и `gemma4:e4b` на 9 промптах), объединение отчётов в `README.md`.
+- **15 декабря:** финальная проверка готовности, добавление защиты на случай отсутствующих локальных датасетов и сборка `report.pdf`.
+
+**Зоны ответственности и харнесс:**
+Работа выполнена индивидуально. За автором — выбор задач, моделей и датасетов проверки, запуск скриптов и замеров на локальной машине, ручная разметка ответов LLM и приёмка результатов. ИИ-агенты использовались как вспомогательный инструмент разработки:
+
+| Компонент | Конфигурация |
+|---|---|
+| Агенты и модели | Claude Code (`Claude Opus 5.5` в VS Code) — поэтапная реализация скриптов и черновиков отчётов; Google Antigravity (`Gemini 4`) — аудит готовности, правки воспроизводимости и сборка PDF |
+| MCP-инструменты | `codegraph`, `context7` |
+| Правила и пайплайн | Правила репозитория в [CLAUDE.md](../CLAUDE.md) (`uv add`, Python 3.12, лаконичный код и подробный отчёт в `.md`); цикл по каждой задаче: `ТЗ -> минимальный скрипт -> проверка на 1 примере -> замер метрик (MPS и CPU) -> анализ ошибок -> перенос цифр в README` |
+
+**Ключевые технические проблемы и решения:**
+
+| Проблема | Решение |
+|---|---|
+| `datasets 5.x` декодирует аудио через `torchcodec`, несовместимый с установленным FFmpeg 9 | Загрузка датасета с `Audio(decode=False)` и чтение байтов через `soundfile` |
+| `model.track(persist=True)` в Ultralytics оставлял колбэки трекера на объекте модели и искажал последующий `predict` | Отдельный экземпляр `YOLO` на каждый прогон (`load()`) |
+| Валидация YOLO на MPS с `batch > 1` занижала `mAP50-95` (`0.107` вместо `0.654`) | Запуск валидации с `batch=1` и сверка метрик с CPU |
+| Системный прокси перехватывал локальные запросы к Ollama | Инициализация `ollama.Client(host="http://localhost:11434", trust_env=False)` |
+| Холодная загрузка и инициализация GPU искажали первые замеры скорости | Прогревочный прогон (warm-up) перед замерами во всех пяти скриптах |
 
 ## Сводная таблица
 
@@ -143,7 +181,7 @@ uv run python task1-ml-models/llm_local.py            # 5. LLM (нужен ollam
 ## 2. Изображения: классификация (PyTorch / torchvision)
 
 Скрипт: `task1-ml-models/image_classify.py`
-Запуск: `uv run python task1-ml-models/image_classify.py` (нужен датасет, см. раздел 3)
+Запуск: `uv run python task1-ml-models/image_classify.py` (нужен Imagenette в `task1-ml-models/data/imagenette2-160/val`, команда скачивания приведена в разделе «Как запустить»)
 
 ### Постановка задачи (ТЗ)
 
@@ -187,7 +225,8 @@ uv run python task1-ml-models/llm_local.py            # 5. LLM (нужен ollam
 
 **Данные для проверки: Imagenette** (fast.ai, `imagenette2-160`). Это подмножество ImageNet из 10 легко различимых классов. Классы модели известны, поэтому accuracy можно считать честно, без дообучения.
 
-- Структура: `val/<wnid>/*.JPEG`, одна папка на класс, всего **3925** изображений в валидации. Версия `160` уменьшена до 160 px по короткой стороне.
+- Структура: `task1-ml-models/data/imagenette2-160/val/<wnid>/*.JPEG`, одна папка на класс, всего **3925** изображений в валидации. Версия `160` уменьшена до 160 px по короткой стороне.
+- Загрузка: `curl -L https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz | tar -xz -C task1-ml-models/data`.
 - Соответствие классов индексам ImageNet:
 
 | Папка (WordNet ID) | Класс | Индекс ImageNet |
@@ -223,13 +262,13 @@ uv run python task1-ml-models/llm_local.py            # 5. LLM (нужен ollam
 
 | Класс | Top-1 | Основные ошибки |
 |---|---|---|
-| tench | 0.977 | |
-| golf ball | 0.960 | |
-| parachute | 0.936 | |
-| gas pump | 0.888 | |
-| chain saw | 0.876 | |
-| garbage truck | 0.871 | moving van (21) |
-| French horn | 0.838 | |
+| tench | 0.977 | barracouta (4), gar (2), eel (2) |
+| golf ball | 0.960 | croquet ball (3), ping-pong ball (3) |
+| parachute | 0.936 | seashore (3), airship (3), balloon (2) |
+| gas pump | 0.888 | tobacco shop (5), mobile home (5), thresher (3) |
+| chain saw | 0.876 | lumbermill (10), thresher (4), breastplate (3) |
+| garbage truck | 0.871 | moving van (21), trailer truck (8), snowplow (5) |
+| French horn | 0.838 | trombone (13), cornet (12), sax (9) |
 | cassette player | 0.728 | tape player (30), cassette (22), CD player (13) |
 | English springer | 0.706 | Sussex spaniel (24), Welsh springer spaniel (21), Border collie (14) |
 | **church** | **0.264** | **monastery (142)**, bell cote (43), altar (22), vault (22) |
@@ -453,7 +492,7 @@ GPU быстрее CPU примерно в **11 раз**. Для свёрточ�
 
 **Данные обучения:** MS COCO 2017, ~118k изображений с разметкой рамок для 80 классов (person, car, truck, bicycle, dog...).
 
-**Видео для инференса:** `vtest.avi` из открытого набора тестовых данных OpenCV (`opencv/samples/data`). Уличная съёмка со статичной камеры: пешеходы, припаркованные машины.
+**Видео для инференса:** `task1-ml-models/data/vtest.avi` из открытого набора тестовых данных OpenCV (`https://raw.githubusercontent.com/opencv/opencv/master/samples/data/vtest.avi`). Уличная съёмка со статичной камеры: пешеходы, припаркованные машины.
 
 | Параметр | Значение |
 |---|---|
@@ -644,7 +683,6 @@ GPU быстрее CPU примерно в **11 раз**. Для свёрточ�
 **Реализация:**
 - Стрим `CLIENT.chat(..., stream=True, think=False)`. TTFT замеряется на клиенте до первого непустого чанка, tokens/s считается по серверным счётчикам `eval_count / eval_duration`. Так сеть не влияет на оценку скорости GPU.
 - Первый запрос каждой модели («прогрев») из замеров исключён, он показывает время холодной загрузки.
-- Модели иногда вставляют эмодзи в ответ. Скрипт удаляет их перед записью в `results/llm_local.jsonl`.
 
 **Ограничения:**
 1. **Галлюцинации без контекста.** `qwen3:8b` уверенно пересказала несуществующий роман. Без внешних фактов (RAG, инструменты) ответам LLM доверять нельзя. Для фактических вопросов ответ нужно опирать на найденные источники и проверять отдельно.

@@ -52,6 +52,14 @@ def evaluate(n: int = 500, device: str = "mps", batch_size: int = 32):
 
 
 if __name__ == "__main__":
+    if not DATA.exists():
+        raise SystemExit(
+            f"Датасет Imagenette не найден в {DATA}.\n"
+            "Скачайте и распакуйте его (см. README.md):\n"
+            "  mkdir -p task1-ml-models/data\n"
+            "  curl -L https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz | tar -xz -C task1-ml-models/data"
+        )
+
     print("Классы Imagenette ->", [categories[i] for i in IMAGENET_IDX])
     for folder in sorted(DATA.iterdir())[:3]:
         img = next(folder.glob("*.JPEG"))
