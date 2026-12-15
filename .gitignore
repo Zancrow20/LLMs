@@ -205,3 +205,11 @@ runs/
 *.pt
 *.mp4
 .DS_Store
+
+# задание 3: runtime-БД и старые медиафайлы (тестовые файлы кода и логов в workspace/ коммитятся)
+task3-agent/workspace/*.sqlite*
+task3-agent/workspace/.last_trace_id
+task3-agent/workspace/*.avi
+task3-agent/workspace/*.wav
+task3-agent/workspace/*.jpg
+task3-agent/workspace/csharp_test_project
