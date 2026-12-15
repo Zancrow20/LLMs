@@ -212,3 +212,4 @@ task3-agent/workspace/.last_trace_id
 task3-agent/workspace/*.avi
 task3-agent/workspace/*.wav
 task3-agent/workspace/*.jpg
+task3-agent/workspace/csharp_test_project
