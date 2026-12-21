@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data
+  labels:
+    app.kubernetes.io/part-of: pulsefeed
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    app.kubernetes.io/part-of: pulsefeed
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pulsefeed
+  labels:
+    app.kubernetes.io/part-of: pulsefeed
+    istio-injection: enabled

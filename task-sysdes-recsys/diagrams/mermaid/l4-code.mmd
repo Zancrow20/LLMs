@@ -1,0 +1,65 @@
+classDiagram
+    class IEndpoint {
+        <<interface>>
+        +MapEndpoint(IEndpointRouteBuilder app) void
+    }
+
+    class GetPersonalizedFeedEndpoint {
+        +MapEndpoint(app) void
+        -HandleAsync(userId, strategy, limit, nocache) Task~IResult~
+    }
+
+    class RemoveReactionEndpoint {
+        +MapEndpoint(app) void
+        -HandleAsync(userId, eventType, articleId) Task~IResult~
+    }
+
+    class UpdateUserEndpoint {
+        +MapEndpoint(app) void
+        -HandleAsync(userId, request) Task~IResult~
+    }
+
+    class RecSysEngine {
+        -RLock _lock
+        +dict articles
+        +TfidfVectorizer vectorizer
+        +csr_matrix tfidf_matrix
+        +csr_matrix item_cf_sim
+        +ndarray svd_user_factors
+        +ndarray svd_item_factors
+        +fit(articles, interactions) dict
+        +recommend(user_id, strategy, limit) dict
+        +similar_articles(article_id, strategy, limit) dict
+        +record_online_interaction(user_id, article_id, event_type)
+        +register_online_article(article)
+        -_diversify_rerank(candidates, scores, limit, max_per_category) list
+    }
+
+    class ArticlePublishedEvent {
+        +string EventId
+        +string ArticleId
+        +string Title
+        +string Abstract
+        +string Category
+        +List~string~ Tags
+        +DateTime PublishedAt
+    }
+
+    class UserInteractionEvent {
+        +string EventId
+        +string UserId
+        +string ArticleId
+        +string EventType
+        +string Category
+        +int DwellTimeSec
+        +string RecommendationStrategy
+        +DateTime Timestamp
+    }
+
+    IEndpoint <|.. GetPersonalizedFeedEndpoint
+    IEndpoint <|.. RemoveReactionEndpoint
+    IEndpoint <|.. UpdateUserEndpoint
+    GetPersonalizedFeedEndpoint ..> RecSysEngine : HTTP via Istio CB
+    RecSysEngine ..> ArticlePublishedEvent : consumes online
+    RecSysEngine ..> UserInteractionEvent : consumes online
+    RemoveReactionEndpoint ..> UserInteractionEvent : emits undo event

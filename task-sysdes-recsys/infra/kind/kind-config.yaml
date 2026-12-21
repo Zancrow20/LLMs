@@ -1,0 +1,32 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: pulsefeed
+networking:
+  disableDefaultCNI: true
+  podSubnet: "10.244.0.0/16"
+  serviceSubnet: "10.96.0.0/12"
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # Istio IngressGateway HTTP -> localhost:8080
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+      # Grafana UI -> localhost:3000
+      - containerPort: 30300
+        hostPort: 3000
+        protocol: TCP
+      # Prometheus UI -> localhost:9090
+      - containerPort: 30090
+        hostPort: 9090
+        protocol: TCP
+      # Alertmanager UI -> localhost:9093
+      - containerPort: 30093
+        hostPort: 9093
+        protocol: TCP
+      # Hubble UI (Cilium eBPF observability) -> localhost:12000
+      - containerPort: 31234
+        hostPort: 12000
+        protocol: TCP
+  - role: worker
+  - role: worker

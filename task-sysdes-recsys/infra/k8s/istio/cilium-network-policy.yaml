@@ -1,0 +1,31 @@
+# Cilium eBPF L3/L4 Network Policy demonstrating zero-trust data-plane isolation
+# Allows only pulsefeed & observability namespaces to access the data tier.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: data-tier-isolation
+  namespace: data
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: pulsefeed
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+        - matchLabels:
+            io.kubernetes.pod.namespace: data
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+            - port: "27017"
+              protocol: TCP
+            - port: "6379"
+              protocol: TCP
+            - port: "9092"
+              protocol: TCP
+            - port: "9121"
+              protocol: TCP
+            - port: "9308"
+              protocol: TCP

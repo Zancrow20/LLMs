@@ -1,0 +1,33 @@
+sequenceDiagram
+    autonumber
+    actor User as Читатель (/reader)
+    participant IGW as Istio IngressGateway
+    participant GW as GatewayService
+    participant VK as Valkey
+    participant FS as FeedService
+    participant RS as RecSysService
+    participant AS as ArticleService
+    participant PG as PostgreSQL
+
+    User->>IGW: GET /api/v1/feed/U10197?strategy=hybrid&limit=10
+    IGW->>GW: L7 route
+    GW->>VK: INCR ratelimit:client:bucket
+    VK-->>GW: count = 12 (<= 120)
+    GW->>FS: Forward GET /api/v1/feed/U10197
+    FS->>VK: GET feed:U10197:hybrid:10
+    VK-->>FS: nil (Cache Miss)
+    FS->>RS: GET /recommend/U10197?strategy=hybrid&limit=10 (Istio mTLS)
+    RS->>VK: LRANGE user:U10197:recent 0 15
+    VK-->>RS: recent article IDs
+    RS-->>FS: 200 OK {strategyUsed: "hybrid", items: [10 scored IDs]}
+    FS->>AS: POST /api/v1/articles/lookup [10 IDs]
+    AS->>VK: MGET article:id1 ... article:id10
+    alt Cache Miss для части статей
+        AS->>PG: SELECT * FROM articles WHERE article_id = ANY(@ids)
+        PG-->>AS: rows
+        AS->>VK: SETEX article:id 600s
+    end
+    AS-->>FS: 200 OK [hydrated ArticleDto[]]
+    FS->>VK: SETEX feed:U10197:hybrid:10 20s
+    FS-->>GW: 200 OK FeedResponse
+    GW-->>User: 200 OK + X-RateLimit-Remaining

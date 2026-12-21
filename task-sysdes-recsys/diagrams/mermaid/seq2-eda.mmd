@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    actor User as Читатель
+    participant GW as GatewayService
+    participant IS as InteractionService
+    participant KF as Kafka (user.interactions)
+    participant Arch as KafkaColdArchiverWorker
+    participant MG as MongoDB (Cold Store)
+    participant VK as Valkey
+    participant FS as FeedService Worker
+    participant RS as RecSysService Worker
+
+    User->>GW: POST /api/v1/interactions {userId, articleId, eventType: "like"}
+    GW->>IS: Forward
+    IS->>KF: Produce(key=userId, UserInteractionEvent)
+    KF-->>IS: Ack (Leader)
+    IS-->>User: 202 Accepted
+
+    par Consumer Group: interaction-cold-archiver
+        KF->>Arch: Consume UserInteractionEvent
+        Arch->>MG: Upsert interactions_cold
+        Arch->>VK: LPUSH user:{uid}:recent + ZINCRBY trending:articles
+    and Consumer Group: feed-cache-invalidator
+        KF->>FS: Consume UserInteractionEvent
+        FS->>VK: DEL feed:{uid}:hybrid:10 ...
+    and Consumer Group: recsys-online-updater
+        KF->>RS: Consume UserInteractionEvent
+        RS->>RS: Update user_history & CTR Prometheus metrics
+    end
+
+    opt Снятие лайка (Event Sourcing)
+        User->>GW: DELETE /api/v1/users/U10197/reactions/like/N58200
+        GW->>IS: Forward
+        IS->>MG: DeleteMany(userId, "like", articleId)
+        IS->>KF: Produce(eventType: "unlike")
+        IS-->>User: 200 OK {removedCount}
+    end

@@ -1,0 +1,378 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pulsefeed-config
+  namespace: pulsefeed
+data:
+  # Strongly-typed .NET Options sections (IOptions<T>)
+  Postgres__ConnectionString: "Host=postgres.data.svc.cluster.local;Port=5432;Database=pulsefeed;Username=pulsefeed;Password=pulsefeed_pass"
+  Mongo__ConnectionString: "mongodb://mongodb.data.svc.cluster.local:27017"
+  Mongo__DatabaseName: "pulsefeed_cold"
+  Valkey__ConnectionString: "valkey.data.svc.cluster.local:6379,abortConnect=false"
+  Kafka__BootstrapServers: "kafka.data.svc.cluster.local:9092"
+  Kafka__ArticlesTopic: "articles.published"
+  Kafka__InteractionsTopic: "user.interactions"
+  Observability__OtlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+  DownstreamServices__ArticleServiceUrl: "http://article-service.pulsefeed.svc.cluster.local:8080"
+  DownstreamServices__InteractionServiceUrl: "http://interaction-service.pulsefeed.svc.cluster.local:8080"
+  DownstreamServices__FeedServiceUrl: "http://feed-service.pulsefeed.svc.cluster.local:8080"
+  DownstreamServices__UserServiceUrl: "http://user-service.pulsefeed.svc.cluster.local:8080"
+  DownstreamServices__RecSysServiceUrl: "http://recsys-service.pulsefeed.svc.cluster.local:8000"
+  RateLimit__RequestsPerWindow: "120"
+  RateLimit__StrictRequestsPerWindow: "5"
+  RateLimit__WindowSeconds: "10"
+  # Python RecSysService environment variables
+  VALKEY_HOST: "valkey.data.svc.cluster.local"
+  VALKEY_PORT: "6379"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka.data.svc.cluster.local:9092"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability.svc.cluster.local:4317"
+---
+# --- 1. GatewayService (C# .NET 8 YARP + Valkey Rate Limiter) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway-service
+  namespace: pulsefeed
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gateway-service
+  template:
+    metadata:
+      labels:
+        app: gateway-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+        proxy.istio.io/config: '{"proxyStatsMatcher":{"inclusionRegexps":[".*outlier_detection.*",".*upstream_rq_retry.*",".*upstream_rq_pending_overflow.*"]}}'
+    spec:
+      containers:
+        - name: gateway-service
+          image: pulsefeed/gateway-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pulsefeed-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 400m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-service
+  namespace: pulsefeed
+spec:
+  selector:
+    app: gateway-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# --- 2. ArticleService (C# .NET 8 + PostgreSQL + Valkey + Kafka Producer) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: article-service
+  namespace: pulsefeed
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: article-service
+  template:
+    metadata:
+      labels:
+        app: article-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: article-service
+          image: pulsefeed/article-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pulsefeed-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 400m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: article-service
+  namespace: pulsefeed
+spec:
+  selector:
+    app: article-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# --- 3. InteractionService (C# .NET 8 + MongoDB Cold + Valkey + Kafka Producer/Consumer) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: interaction-service
+  namespace: pulsefeed
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: interaction-service
+  template:
+    metadata:
+      labels:
+        app: interaction-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: interaction-service
+          image: pulsefeed/interaction-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pulsefeed-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 112Mi
+            limits:
+              cpu: 400m
+              memory: 320Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: interaction-service
+  namespace: pulsefeed
+spec:
+  selector:
+    app: interaction-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# --- 4. FeedService (C# .NET 8 + Valkey + Kafka Consumer + Heuristic Fallback) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed-service
+  namespace: pulsefeed
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: feed-service
+  template:
+    metadata:
+      labels:
+        app: feed-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+        proxy.istio.io/config: '{"proxyStatsMatcher":{"inclusionRegexps":[".*outlier_detection.*",".*upstream_rq_retry.*",".*upstream_rq_pending_overflow.*"]}}'
+    spec:
+      containers:
+        - name: feed-service
+          image: pulsefeed/feed-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pulsefeed-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 400m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: feed-service
+  namespace: pulsefeed
+spec:
+  selector:
+    app: feed-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# --- 5. RecSysService (Python 3.12 FastAPI + EB-NeRD ML Models + Kafka + Chaos) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recsys-service
+  namespace: pulsefeed
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: recsys-service
+  template:
+    metadata:
+      labels:
+        app: recsys-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: recsys-service
+          image: pulsefeed/recsys-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: pulsefeed-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 800m
+              memory: 640Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 8
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recsys-service
+  namespace: pulsefeed
+spec:
+  selector:
+    app: recsys-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# --- 6. UserService (C# .NET 8 + PostgreSQL users + Valkey cache) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: pulsefeed
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: user-service
+          image: pulsefeed/user-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pulsefeed-config
+          resources:
+            requests:
+              cpu: 40m
+              memory: 80Mi
+            limits:
+              cpu: 300m
+              memory: 224Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: pulsefeed
+spec:
+  selector:
+    app: user-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

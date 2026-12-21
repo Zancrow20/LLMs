@@ -1,0 +1,183 @@
+# --- Istio PeerAuthentication (PERMISSIVE mTLS inside pulsefeed mesh) ---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: pulsefeed
+spec:
+  mtls:
+    mode: PERMISSIVE
+---
+# --- Istio Ingress Gateway ---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: pulsefeed-gateway
+  namespace: pulsefeed
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+# --- Ingress routing to GatewayService ---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: pulsefeed-ingress
+  namespace: pulsefeed
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - pulsefeed-gateway
+  http:
+    - route:
+        - destination:
+            host: gateway-service.pulsefeed.svc.cluster.local
+            port:
+              number: 8080
+---
+# --- Circuit Breaker (Outlier Detection) + ConnectionPool for RecSysService ---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: recsys-circuit-breaker
+  namespace: pulsefeed
+spec:
+  host: recsys-service.pulsefeed.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http1MaxPendingRequests: 50
+        http2MaxRequests: 100
+        maxRequestsPerConnection: 20
+    outlierDetection:
+      consecutive5xxErrors: 2
+      interval: 5s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 100
+      minHealthPercent: 0
+---
+# --- Retries & Timeout for RecSysService ---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: recsys-resilience
+  namespace: pulsefeed
+spec:
+  hosts:
+    - recsys-service.pulsefeed.svc.cluster.local
+  http:
+    - timeout: 2.5s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: "5xx,connect-failure,refused-stream,reset"
+      route:
+        - destination:
+            host: recsys-service.pulsefeed.svc.cluster.local
+            port:
+              number: 8000
+---
+# --- Circuit Breaker & Retries for ArticleService ---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: article-circuit-breaker
+  namespace: pulsefeed
+spec:
+  host: article-service.pulsefeed.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http1MaxPendingRequests: 50
+        http2MaxRequests: 100
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 5s
+      baseEjectionTime: 20s
+      maxEjectionPercent: 50
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: article-resilience
+  namespace: pulsefeed
+spec:
+  hosts:
+    - article-service.pulsefeed.svc.cluster.local
+  http:
+    - match:
+        - uri:
+            exact: /api/v1/articles/batch
+      timeout: 15s
+      route:
+        - destination:
+            host: article-service.pulsefeed.svc.cluster.local
+            port:
+              number: 8080
+    - timeout: 2s
+      retries:
+        attempts: 2
+        perTryTimeout: 800ms
+        retryOn: "5xx,connect-failure,reset"
+      route:
+        - destination:
+            host: article-service.pulsefeed.svc.cluster.local
+            port:
+              number: 8080
+---
+# --- Circuit Breaker & Retries for FeedService ---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: feed-circuit-breaker
+  namespace: pulsefeed
+spec:
+  host: feed-service.pulsefeed.svc.cluster.local
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 5s
+      baseEjectionTime: 20s
+      maxEjectionPercent: 50
+---
+# --- Circuit Breaker & Retries for InteractionService ---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: interaction-circuit-breaker
+  namespace: pulsefeed
+spec:
+  host: interaction-service.pulsefeed.svc.cluster.local
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 5s
+      baseEjectionTime: 20s
+      maxEjectionPercent: 50
+---
+# --- Circuit Breaker for UserService ---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: user-circuit-breaker
+  namespace: pulsefeed
+spec:
+  host: user-service.pulsefeed.svc.cluster.local
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 5s
+      baseEjectionTime: 20s
+      maxEjectionPercent: 50
