@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    actor Editor as Редактор
+    participant AS as ArticleService
+    participant PG as PostgreSQL
+    participant VK as Valkey
+    participant KF as Kafka (articles.published)
+    participant FS as FeedService Worker
+    participant RS as RecSysService Worker
+
+    Editor->>AS: POST /api/v1/articles {title, abstract, category, tags}
+    AS->>PG: INSERT INTO articles ... ON CONFLICT UPDATE
+    AS->>VK: SETEX article:{id} 600s
+    AS->>KF: Produce(key=articleId, ArticlePublishedEvent)
+    AS-->>Editor: 201 Created
+
+    par Real-time propagation
+        KF->>FS: Consume articles.published
+        FS->>VK: ZADD articles:fresh now articleId
+    and Online Content-Based indexing
+        KF->>RS: Consume articles.published
+        RS->>RS: TF-IDF transform & append vector + category list
+        Note right of RS: Новая статья сразу участвует<br/>в Content-Based и Hybrid без переобучения!
+    end

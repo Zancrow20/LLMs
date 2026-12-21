@@ -1,0 +1,4840 @@
+{
+  "configuration": {},
+  "description": "C4-модель распределённой платформы персонализированной ленты новостей с рекомендательной системой (Distributed System + Infra + RecSys)",
+  "documentation": {},
+  "id": 0,
+  "model": {
+    "deploymentNodes": [
+      {
+        "children": [
+          {
+            "description": "Istio 1.32 Control Plane (istiod) + Edge Ingress",
+            "environment": "Kubernetes (kind)",
+            "id": "201",
+            "infrastructureNodes": [
+              {
+                "description": "Envoy Proxy Edge (:80 -> NodePort :30080), балансировка трафика в кластер",
+                "environment": "Kubernetes (kind)",
+                "id": "202",
+                "name": "Istio IngressGateway",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsIstio.k8sIngress"
+                },
+                "relationships": [
+                  {
+                    "description": "HTTP :8080 (2 реплики)",
+                    "destinationId": "204",
+                    "id": "216",
+                    "sourceId": "202",
+                    "tags": "Relationship",
+                    "technology": "Istio VirtualService"
+                  }
+                ],
+                "tags": "Element,Infrastructure Node,Gateway",
+                "technology": "Envoy / Istio 1.32"
+              }
+            ],
+            "instances": "1",
+            "name": "Namespace: istio-system",
+            "properties": {
+              "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsIstio"
+            },
+            "tags": "Element,Deployment Node",
+            "technology": "Istio Mesh"
+          },
+          {
+            "description": "12 подов (6 сервисов × 2 реплики), Envoy sidecar в каждом поде, mTLS PERMISSIVE",
+            "environment": "Kubernetes (kind)",
+            "id": "203",
+            "infrastructureNodes": [
+              {
+                "description": "YARP L7 Proxy, Valkey Rate Limiter (HTTP 429), Unified Swagger (/swagger), UI (/reader, /)",
+                "environment": "Kubernetes (kind)",
+                "id": "204",
+                "name": "GatewayService (×2)",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsApp.k8sGateway"
+                },
+                "relationships": [
+                  {
+                    "description": "L7 URL Routing",
+                    "destinationId": "205",
+                    "id": "217",
+                    "sourceId": "204",
+                    "tags": "Relationship",
+                    "technology": "Istio mTLS"
+                  },
+                  {
+                    "description": "Rate Limit INCR/EXPIRE",
+                    "destinationId": "208",
+                    "id": "218",
+                    "sourceId": "204",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Infrastructure Node,Gateway",
+                "technology": "C# .NET 8"
+              },
+              {
+                "description": "ArticleService · UserService · InteractionService · FeedService",
+                "environment": "Kubernetes (kind)",
+                "id": "205",
+                "name": "Core Microservices (×2 each)",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsApp.k8sCore"
+                },
+                "relationships": [
+                  {
+                    "description": "GET /recommend, /similar",
+                    "destinationId": "206",
+                    "id": "219",
+                    "sourceId": "205",
+                    "tags": "Relationship",
+                    "technology": "Istio CB + Retry"
+                  },
+                  {
+                    "description": "SQL CRUD (articles, users)",
+                    "destinationId": "209",
+                    "id": "220",
+                    "sourceId": "205",
+                    "tags": "Relationship",
+                    "technology": "TCP :5432"
+                  },
+                  {
+                    "description": "Cold Archive & Reactions",
+                    "destinationId": "210",
+                    "id": "221",
+                    "sourceId": "205",
+                    "tags": "Relationship",
+                    "technology": "TCP :27017"
+                  },
+                  {
+                    "description": "Cache & Fallback ZSET",
+                    "destinationId": "208",
+                    "id": "222",
+                    "sourceId": "205",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  },
+                  {
+                    "description": "Produce / Consume EDA",
+                    "destinationId": "211",
+                    "id": "223",
+                    "sourceId": "205",
+                    "tags": "Relationship",
+                    "technology": "Kafka :9092"
+                  },
+                  {
+                    "description": "OTLP spans & JSON logs",
+                    "destinationId": "213",
+                    "id": "229",
+                    "sourceId": "205",
+                    "tags": "Relationship",
+                    "technology": "gRPC :4317"
+                  }
+                ],
+                "tags": "Element,Infrastructure Node,Container",
+                "technology": "C# .NET 8 (8 pods)"
+              },
+              {
+                "description": "TF-IDF · Item-CF · SVD · Hybrid + Diversity · Istio CB Outlier Detection",
+                "environment": "Kubernetes (kind)",
+                "id": "206",
+                "name": "RecSysService (×2)",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsApp.k8sRecsys"
+                },
+                "relationships": [
+                  {
+                    "description": "Online TF-IDF & CTR",
+                    "destinationId": "211",
+                    "id": "224",
+                    "sourceId": "206",
+                    "tags": "Relationship",
+                    "technology": "Kafka :9092"
+                  },
+                  {
+                    "description": "Recent history",
+                    "destinationId": "208",
+                    "id": "225",
+                    "sourceId": "206",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  },
+                  {
+                    "description": "OTLP spans & JSON logs",
+                    "destinationId": "213",
+                    "id": "230",
+                    "sourceId": "206",
+                    "tags": "Relationship",
+                    "technology": "gRPC :4317"
+                  }
+                ],
+                "tags": "Element,Infrastructure Node,Container",
+                "technology": "Python 3.12 FastAPI"
+              }
+            ],
+            "instances": "1",
+            "name": "Namespace: pulsefeed (istio-injection=enabled)",
+            "properties": {
+              "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsApp"
+            },
+            "tags": "Element,Deployment Node",
+            "technology": "App Tier"
+          },
+          {
+            "description": "eBPF L3/L4 изоляция: доступ только из pulsefeed / observability / data",
+            "environment": "Kubernetes (kind)",
+            "id": "207",
+            "infrastructureNodes": [
+              {
+                "description": "Cache, Rate Limit, recent/trending fallback (:6379)",
+                "environment": "Kubernetes (kind)",
+                "id": "208",
+                "name": "Valkey 8",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsData.k8sValkey"
+                },
+                "tags": "Element,Infrastructure Node,Database",
+                "technology": "Deployment"
+              },
+              {
+                "description": "OLTP: таблицы articles и users (:5432)",
+                "environment": "Kubernetes (kind)",
+                "id": "209",
+                "name": "PostgreSQL 16",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsData.k8sPg"
+                },
+                "tags": "Element,Infrastructure Node,Database",
+                "technology": "StatefulSet"
+              },
+              {
+                "description": "Cold Archive: interactions_cold, articles_cold (:27017)",
+                "environment": "Kubernetes (kind)",
+                "id": "210",
+                "name": "MongoDB 7",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsData.k8sMongo"
+                },
+                "tags": "Element,Infrastructure Node,Database",
+                "technology": "StatefulSet"
+              },
+              {
+                "description": "articles.published (3p), user.interactions (3p) (:9092)",
+                "environment": "Kubernetes (kind)",
+                "id": "211",
+                "name": "Apache Kafka 3.8 (KRaft)",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsData.k8sKafka"
+                },
+                "tags": "Element,Infrastructure Node,Queue",
+                "technology": "StatefulSet"
+              }
+            ],
+            "instances": "1",
+            "name": "Namespace: data (CiliumNetworkPolicy: data-tier-isolation)",
+            "properties": {
+              "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsData"
+            },
+            "tags": "Element,Deployment Node",
+            "technology": "Stateful Tier"
+          },
+          {
+            "description": "PLG / LGTM Stack + eBPF Network Visibility",
+            "environment": "Kubernetes (kind)",
+            "id": "212",
+            "infrastructureNodes": [
+              {
+                "description": "OTLP трейсы (:4317) + Promtail JSON-логи с TraceId",
+                "environment": "Kubernetes (kind)",
+                "id": "213",
+                "name": "OTel Collector -> Tempo & Loki",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsObs.k8sOtel"
+                },
+                "tags": "Element,Infrastructure Node,Observability",
+                "technology": "Tracing & Logs"
+              },
+              {
+                "description": "Scrape Envoy :15020 + kafka/valkey exporters, 5 алертов (:9090 / :9093)",
+                "environment": "Kubernetes (kind)",
+                "id": "214",
+                "name": "Prometheus + Alertmanager",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsObs.k8sProm"
+                },
+                "relationships": [
+                  {
+                    "description": "Scrape :15020",
+                    "destinationId": "205",
+                    "id": "226",
+                    "sourceId": "214",
+                    "tags": "Relationship",
+                    "technology": "Prometheus"
+                  },
+                  {
+                    "description": "Scrape ML :15020",
+                    "destinationId": "206",
+                    "id": "227",
+                    "sourceId": "214",
+                    "tags": "Relationship",
+                    "technology": "Prometheus"
+                  },
+                  {
+                    "description": "kafka/valkey exporters",
+                    "destinationId": "211",
+                    "id": "228",
+                    "sourceId": "214",
+                    "tags": "Relationship",
+                    "technology": "HTTP :9308/:9121"
+                  }
+                ],
+                "tags": "Element,Infrastructure Node,Observability",
+                "technology": "Monitoring"
+              },
+              {
+                "description": "Дашборд pulsefeed-overview (:3000) и карта eBPF-потоков (:12000)",
+                "environment": "Kubernetes (kind)",
+                "id": "215",
+                "name": "Grafana + Cilium Hubble UI",
+                "properties": {
+                  "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsObs.k8sGrafana"
+                },
+                "relationships": [
+                  {
+                    "description": "PromQL",
+                    "destinationId": "214",
+                    "id": "231",
+                    "sourceId": "215",
+                    "tags": "Relationship",
+                    "technology": "HTTP :9090"
+                  },
+                  {
+                    "description": "Tempo & Loki",
+                    "destinationId": "213",
+                    "id": "232",
+                    "sourceId": "215",
+                    "tags": "Relationship",
+                    "technology": "HTTP :3200/:3100"
+                  }
+                ],
+                "tags": "Element,Infrastructure Node,Observability",
+                "technology": "Visualization"
+              }
+            ],
+            "instances": "1",
+            "name": "Namespace: observability & kube-system",
+            "properties": {
+              "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster.nsObs"
+            },
+            "tags": "Element,Deployment Node",
+            "technology": "Observability Tier"
+          }
+        ],
+        "description": "3 узла: control-plane + worker + worker2 · cni.exclusive=false · socketLB.hostNamespaceOnly=true",
+        "environment": "Kubernetes (kind)",
+        "id": "200",
+        "instances": "1",
+        "name": "macOS Host (Apple Silicon) — kind Cluster (Cilium 1.20 eBPF CNI)",
+        "properties": {
+          "structurizr.dsl.identifier": "d97ccbaf-6aa1-4089-a0e2-17d712576bca.k8sCluster"
+        },
+        "tags": "Element,Deployment Node",
+        "technology": "Kubernetes v1.37 + OrbStack"
+      },
+      {
+        "description": "Keepalived VRRP VIP (192.168.97.250) + HAProxy L7 leastconn + DDoS stick-table",
+        "environment": "Network & Traffic",
+        "id": "233",
+        "infrastructureNodes": [
+          {
+            "description": "Портал читателя (/reader), Админская панель (/), Swagger (/swagger), Locust",
+            "environment": "Network & Traffic",
+            "id": "234",
+            "name": "Внешние клиенты",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zEdge.netClients"
+            },
+            "relationships": [
+              {
+                "description": "HTTPS / HTTP :80",
+                "destinationId": "235",
+                "id": "250",
+                "sourceId": "234",
+                "tags": "Relationship",
+                "technology": "TLS / L7"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,External",
+            "technology": "Browser / HTTP Client"
+          },
+          {
+            "description": "Active/Backup VRRP VIP, L7 health-check :31521/healthz/ready, DDoS protection",
+            "environment": "Network & Traffic",
+            "id": "235",
+            "name": "HAProxy + Keepalived",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zEdge.netHaproxy"
+            },
+            "relationships": [
+              {
+                "description": "NodePort :30080",
+                "destinationId": "237",
+                "id": "251",
+                "sourceId": "235",
+                "tags": "Relationship",
+                "technology": "L7 leastconn"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,Gateway",
+            "technology": "HAProxy / VRRP"
+          }
+        ],
+        "instances": "1",
+        "name": "1. Prod Edge Layer (Reference HA)",
+        "properties": {
+          "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zEdge"
+        },
+        "tags": "Element,Deployment Node",
+        "technology": "Edge HA"
+      },
+      {
+        "description": "Точка входа кластера и защита от всплесков трафика",
+        "environment": "Network & Traffic",
+        "id": "236",
+        "infrastructureNodes": [
+          {
+            "description": "Envoy Edge L7 (:80 -> NodePort :30080), балансировка на реплики Gateway",
+            "environment": "Network & Traffic",
+            "id": "237",
+            "name": "Istio IngressGateway",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zIngress.netIngress"
+            },
+            "relationships": [
+              {
+                "description": "HTTP :8080",
+                "destinationId": "238",
+                "id": "252",
+                "sourceId": "237",
+                "tags": "Relationship",
+                "technology": "Envoy -> YARP"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,Gateway",
+            "technology": "Envoy Proxy"
+          },
+          {
+            "description": "L7 маршрутизация URL по 5 сервисам + Valkey Fixed-Window (120/10s, strict 5/10s -> HTTP 429)",
+            "environment": "Network & Traffic",
+            "id": "238",
+            "name": "GatewayService (YARP + Limiter)",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zIngress.netGateway"
+            },
+            "relationships": [
+              {
+                "description": "L7 URL Routing (/api/v1/*)",
+                "destinationId": "240",
+                "id": "253",
+                "sourceId": "238",
+                "tags": "Relationship",
+                "technology": "Istio mTLS"
+              },
+              {
+                "description": "Rate-Limit квоты (RESP :6379)",
+                "destinationId": "243",
+                "id": "254",
+                "sourceId": "238",
+                "tags": "Relationship",
+                "technology": "eBPF allow"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,Gateway",
+            "technology": "C# .NET 8 / YARP"
+          }
+        ],
+        "instances": "1",
+        "name": "2. Ingress & Rate-Limit Perimeter",
+        "properties": {
+          "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zIngress"
+        },
+        "tags": "Element,Deployment Node",
+        "technology": "istio-system -> pulsefeed"
+      },
+      {
+        "description": "Прозрачные Envoy Sidecars в namespace pulsefeed: шифрование, ретраи, таймауты и Circuit Breaker",
+        "environment": "Network & Traffic",
+        "id": "239",
+        "infrastructureNodes": [
+          {
+            "description": "FeedService · ArticleService · UserService · InteractionService (Retries 2×, Timeouts 2–15s)",
+            "environment": "Network & Traffic",
+            "id": "240",
+            "name": "Core API Mesh (×2 pods)",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zMesh.netCoreMesh"
+            },
+            "relationships": [
+              {
+                "description": "GET /recommend, /similar",
+                "destinationId": "241",
+                "id": "255",
+                "sourceId": "240",
+                "tags": "Relationship",
+                "technology": "Istio CB + 2× Retry"
+              },
+              {
+                "description": "SQL / Cache / Kafka / Mongo",
+                "destinationId": "243",
+                "id": "256",
+                "sourceId": "240",
+                "tags": "Relationship",
+                "technology": "eBPF allow"
+              },
+              {
+                "description": "Metrics :15020 · OTLP :4317",
+                "destinationId": "249",
+                "id": "262",
+                "sourceId": "240",
+                "tags": "Relationship",
+                "technology": "Telemetry"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,Container",
+            "technology": "Istio VirtualService"
+          },
+          {
+            "description": "DestinationRule Outlier Detection: consecutive5xxErrors=2 -> eject 30s (fallback в FeedService)",
+            "environment": "Network & Traffic",
+            "id": "241",
+            "name": "RecSys ML Mesh (×2 pods)",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zMesh.netRecsysMesh"
+            },
+            "relationships": [
+              {
+                "description": "Recent :6379 & Kafka :9092",
+                "destinationId": "243",
+                "id": "257",
+                "sourceId": "241",
+                "tags": "Relationship",
+                "technology": "eBPF allow"
+              },
+              {
+                "description": "ML & CB Metrics :15020",
+                "destinationId": "249",
+                "id": "263",
+                "sourceId": "241",
+                "tags": "Relationship",
+                "technology": "Telemetry"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,Container",
+            "technology": "Istio Circuit Breaker"
+          }
+        ],
+        "instances": "1",
+        "name": "3. Istio Service Mesh (mTLS PERMISSIVE)",
+        "properties": {
+          "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zMesh"
+        },
+        "tags": "Element,Deployment Node",
+        "technology": "Envoy Sidecars"
+      },
+      {
+        "description": "Namespace data: сетевая изоляция на уровне ядра Linux (eBPF)",
+        "environment": "Network & Traffic",
+        "id": "242",
+        "infrastructureNodes": [
+          {
+            "description": "data-tier-isolation (VALID): allow ONLY from pulsefeed / observability / data; deny all else",
+            "environment": "Network & Traffic",
+            "id": "243",
+            "name": "Cilium eBPF Policy Gate",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zData.netCiliumGate"
+            },
+            "relationships": [
+              {
+                "description": "TCP :5432",
+                "destinationId": "244",
+                "id": "258",
+                "sourceId": "243",
+                "tags": "Relationship",
+                "technology": "Allowed"
+              },
+              {
+                "description": "RESP :6379",
+                "destinationId": "245",
+                "id": "259",
+                "sourceId": "243",
+                "tags": "Relationship",
+                "technology": "Allowed"
+              },
+              {
+                "description": "TCP :9092",
+                "destinationId": "246",
+                "id": "260",
+                "sourceId": "243",
+                "tags": "Relationship",
+                "technology": "Allowed"
+              },
+              {
+                "description": "TCP :27017",
+                "destinationId": "247",
+                "id": "261",
+                "sourceId": "243",
+                "tags": "Relationship",
+                "technology": "Allowed"
+              }
+            ],
+            "tags": "Element,Infrastructure Node,Policy",
+            "technology": "eBPF L3/L4 Firewall"
+          },
+          {
+            "description": "TCP :5432 (articles, users)",
+            "environment": "Network & Traffic",
+            "id": "244",
+            "name": "PostgreSQL 16",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zData.netPg"
+            },
+            "tags": "Element,Infrastructure Node,Database",
+            "technology": "RDBMS"
+          },
+          {
+            "description": "RESP :6379 (cache, rate limit, fallback)",
+            "environment": "Network & Traffic",
+            "id": "245",
+            "name": "Valkey 8",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zData.netValkey"
+            },
+            "tags": "Element,Infrastructure Node,Database",
+            "technology": "In-Memory"
+          },
+          {
+            "description": "TCP :9092 (articles.published, user.interactions)",
+            "environment": "Network & Traffic",
+            "id": "246",
+            "name": "Apache Kafka 3.8",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zData.netKafka"
+            },
+            "tags": "Element,Infrastructure Node,Queue",
+            "technology": "EDA Broker"
+          },
+          {
+            "description": "TCP :27017 (interactions_cold, articles_cold)",
+            "environment": "Network & Traffic",
+            "id": "247",
+            "name": "MongoDB 7",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zData.netMongo"
+            },
+            "tags": "Element,Infrastructure Node,Database",
+            "technology": "NoSQL Cold"
+          }
+        ],
+        "instances": "1",
+        "name": "4. Cilium eBPF Zero-Trust Data Plane",
+        "properties": {
+          "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zData"
+        },
+        "tags": "Element,Deployment Node",
+        "technology": "CiliumNetworkPolicy"
+      },
+      {
+        "description": "Сквозная наблюдаемость трафика, алерты и eBPF-аудит",
+        "environment": "Network & Traffic",
+        "id": "248",
+        "infrastructureNodes": [
+          {
+            "description": "Envoy stats :15020 · OTLP :4317 · Hubble eBPF :12000 · Alerts: CB / 429 / Lag / Fallback",
+            "environment": "Network & Traffic",
+            "id": "249",
+            "name": "PLG/LGTM + Alertmanager + Hubble",
+            "properties": {
+              "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zObs.netObs"
+            },
+            "tags": "Element,Infrastructure Node,Observability",
+            "technology": "Prometheus / Grafana / Hubble"
+          }
+        ],
+        "instances": "1",
+        "name": "5. Telemetry & Network Audit",
+        "properties": {
+          "structurizr.dsl.identifier": "abddde8a-a038-41b4-a3cf-11c75b7b1b1b.zObs"
+        },
+        "tags": "Element,Deployment Node",
+        "technology": "observability"
+      }
+    ],
+    "people": [
+      {
+        "description": "Просматривает персонализированную ленту новостей, открывает статьи, ставит лайки и закладки (/reader)",
+        "id": "1",
+        "name": "Читатель",
+        "properties": {
+          "structurizr.dsl.identifier": "reader"
+        },
+        "relationships": [
+          {
+            "description": "Чтение ленты, лайки, закладки, профиль",
+            "destinationId": "6",
+            "id": "54",
+            "sourceId": "1",
+            "tags": "Relationship",
+            "technology": "HTTPS/HTTP :8080"
+          },
+          {
+            "description": "Чтение ленты, лайки, закладки, профиль",
+            "destinationId": "5",
+            "id": "55",
+            "linkedRelationshipId": "54",
+            "sourceId": "1",
+            "technology": "HTTPS/HTTP :8080"
+          }
+        ],
+        "tags": "Element,Person"
+      },
+      {
+        "description": "Публикует срочные новости и управляет каталогом статей через API и админскую панель",
+        "id": "2",
+        "name": "Редактор / Newsroom",
+        "properties": {
+          "structurizr.dsl.identifier": "editor"
+        },
+        "relationships": [
+          {
+            "description": "Публикация статей, анализ метрик",
+            "destinationId": "6",
+            "id": "56",
+            "sourceId": "2",
+            "tags": "Relationship",
+            "technology": "HTTP/REST :8080"
+          },
+          {
+            "description": "Публикация статей, анализ метрик",
+            "destinationId": "5",
+            "id": "57",
+            "linkedRelationshipId": "56",
+            "sourceId": "2",
+            "technology": "HTTP/REST :8080"
+          }
+        ],
+        "tags": "Element,Person"
+      },
+      {
+        "description": "Контролирует SLO, метрики Kafka/Istio/RecSys, алерты, логи, трейсы и запускает нагрузочные/chaos-тесты",
+        "id": "3",
+        "name": "SRE / ML-инженер",
+        "properties": {
+          "structurizr.dsl.identifier": "sre"
+        },
+        "relationships": [
+          {
+            "description": "Анализ дашбордов, логов и трейсов",
+            "destinationId": "52",
+            "id": "58",
+            "sourceId": "3",
+            "tags": "Relationship",
+            "technology": "HTTP :3000"
+          },
+          {
+            "description": "Анализ дашбордов, логов и трейсов",
+            "destinationId": "47",
+            "id": "59",
+            "linkedRelationshipId": "58",
+            "sourceId": "3",
+            "technology": "HTTP :3000"
+          },
+          {
+            "description": "PromQL и статус алертов",
+            "destinationId": "49",
+            "id": "60",
+            "sourceId": "3",
+            "tags": "Relationship",
+            "technology": "HTTP :9090 / :9093"
+          },
+          {
+            "description": "Карта eBPF-потоков",
+            "destinationId": "53",
+            "id": "61",
+            "sourceId": "3",
+            "tags": "Relationship",
+            "technology": "HTTP :12000"
+          },
+          {
+            "description": "Нагрузочные тесты Locust и chaos-валидация",
+            "destinationId": "6",
+            "id": "62",
+            "sourceId": "3",
+            "tags": "Relationship",
+            "technology": "HTTP :8080"
+          },
+          {
+            "description": "Нагрузочные тесты Locust и chaos-валидация",
+            "destinationId": "5",
+            "id": "63",
+            "linkedRelationshipId": "62",
+            "sourceId": "3",
+            "technology": "HTTP :8080"
+          }
+        ],
+        "tags": "Element,Person"
+      }
+    ],
+    "softwareSystems": [
+      {
+        "description": "Открытый англоязычный датасет новостей MSN News (2 509 статей, 1 000 пользователей, 26 590 кликов)",
+        "documentation": {},
+        "id": "4",
+        "name": "Microsoft MIND-small",
+        "properties": {
+          "structurizr.dsl.identifier": "dataset"
+        },
+        "relationships": [
+          {
+            "description": "Первичная загрузка 2 509 англоязычных новостей",
+            "destinationId": "12",
+            "id": "64",
+            "sourceId": "4",
+            "tags": "Relationship",
+            "technology": "Batch JSON"
+          },
+          {
+            "description": "Первичная загрузка 2 509 англоязычных новостей",
+            "destinationId": "5",
+            "id": "65",
+            "linkedRelationshipId": "64",
+            "sourceId": "4",
+            "technology": "Batch JSON"
+          },
+          {
+            "description": "Загрузка 1 000 профилей читателей",
+            "destinationId": "17",
+            "id": "66",
+            "sourceId": "4",
+            "tags": "Relationship",
+            "technology": "Batch JSON"
+          },
+          {
+            "description": "Обучение и офлайн-оценка моделей (80/20 split)",
+            "destinationId": "34",
+            "id": "67",
+            "sourceId": "4",
+            "tags": "Relationship",
+            "technology": "JSONL"
+          }
+        ],
+        "tags": "Element,Software System,External"
+      },
+      {
+        "containers": [
+          {
+            "description": "Точка входа кластера (Edge L7 HTTP :80 -> NodePort :30080), балансировка трафика на реплики GatewayService",
+            "documentation": {},
+            "group": "Routing & Edge (Namespace: istio-system & pulsefeed)",
+            "id": "6",
+            "name": "Istio IngressGateway",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.ingress"
+            },
+            "relationships": [
+              {
+                "description": "Ingress-балансировка (2 реплики)",
+                "destinationId": "7",
+                "id": "68",
+                "sourceId": "6",
+                "tags": "Relationship",
+                "technology": "HTTP :8080"
+              }
+            ],
+            "tags": "Element,Container,Gateway",
+            "technology": "Envoy Proxy, Istio 1.32"
+          },
+          {
+            "components": [
+              {
+                "description": "Распределённый fixed-window Rate Limiter через Valkey INCR+EXPIRE (HTTP 429, fail-open)",
+                "documentation": {},
+                "id": "8",
+                "name": "ValkeyRateLimitingMiddleware",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.gateway.gwRateLimit"
+                },
+                "relationships": [
+                  {
+                    "description": "INCR + EXPIRE счётчиков квот",
+                    "destinationId": "44",
+                    "id": "69",
+                    "sourceId": "8",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  },
+                  {
+                    "description": "Пропуск запроса при соблюдении лимита",
+                    "destinationId": "9",
+                    "id": "71",
+                    "sourceId": "8",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IMiddleware"
+              },
+              {
+                "description": "Декларативная L7-маршрутизация из appsettings.json на 5 доменных микросервисов",
+                "documentation": {},
+                "id": "9",
+                "name": "YARP Reverse Proxy",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.gateway.gwYarp"
+                },
+                "relationships": [
+                  {
+                    "description": "/api/v1/articles/*",
+                    "destinationId": "13",
+                    "id": "79",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/articles/*",
+                    "destinationId": "12",
+                    "id": "80",
+                    "linkedRelationshipId": "79",
+                    "sourceId": "9",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/users/*",
+                    "destinationId": "18",
+                    "id": "82",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/users/*",
+                    "destinationId": "17",
+                    "id": "83",
+                    "linkedRelationshipId": "82",
+                    "sourceId": "9",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/interactions",
+                    "destinationId": "22",
+                    "id": "85",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/interactions",
+                    "destinationId": "21",
+                    "id": "86",
+                    "linkedRelationshipId": "85",
+                    "sourceId": "9",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/users/{id}/history",
+                    "destinationId": "23",
+                    "id": "88",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/users/{id}/reactions/*",
+                    "destinationId": "24",
+                    "id": "90",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/analytics/cold-stats",
+                    "destinationId": "25",
+                    "id": "92",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/feed/{userId}",
+                    "destinationId": "28",
+                    "id": "94",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/feed/{userId}",
+                    "destinationId": "27",
+                    "id": "95",
+                    "linkedRelationshipId": "94",
+                    "sourceId": "9",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/articles/{id}/similar",
+                    "destinationId": "29",
+                    "id": "97",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/recsys/*",
+                    "destinationId": "35",
+                    "id": "99",
+                    "sourceId": "9",
+                    "tags": "Relationship",
+                    "technology": "HTTP (Istio mTLS)"
+                  },
+                  {
+                    "description": "/api/v1/recsys/*",
+                    "destinationId": "34",
+                    "id": "100",
+                    "linkedRelationshipId": "99",
+                    "sourceId": "9",
+                    "technology": "HTTP (Istio mTLS)"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "YARP 2.2"
+              },
+              {
+                "description": "Проксирование OpenAPI JSON всех 5 микросервисов в единый Swagger UI (/swagger)",
+                "documentation": {},
+                "id": "10",
+                "name": "SwaggerProxyEndpoints",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.gateway.gwSwagger"
+                },
+                "relationships": [
+                  {
+                    "description": "Агрегация OpenAPI JSON (/swagger)",
+                    "destinationId": "9",
+                    "id": "73",
+                    "sourceId": "10",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice (IEndpoint)"
+              },
+              {
+                "description": "Портал читателя (/reader) и Админская панель (/)",
+                "documentation": {},
+                "id": "11",
+                "name": "Static Web UIs",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.gateway.gwStatic"
+                },
+                "relationships": [
+                  {
+                    "description": "Вызовы REST API из браузера",
+                    "destinationId": "9",
+                    "id": "72",
+                    "sourceId": "11",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "HTML5, CSS3, Vanilla JS"
+              }
+            ],
+            "description": "YARP API Gateway (маршрутизация URL по сервисам), Valkey Rate Limiter (120/10s, strict 5/10s), Swagger (/swagger), Портал читателя (/reader) и Админская панель (/)",
+            "documentation": {},
+            "group": "Routing & Edge (Namespace: istio-system & pulsefeed)",
+            "id": "7",
+            "name": "GatewayService",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.gateway"
+            },
+            "relationships": [
+              {
+                "description": "INCR + EXPIRE счётчиков квот",
+                "destinationId": "44",
+                "id": "70",
+                "linkedRelationshipId": "69",
+                "sourceId": "7",
+                "technology": "RESP :6379"
+              },
+              {
+                "description": "/api/v1/articles/* & OpenAPI",
+                "destinationId": "12",
+                "id": "74",
+                "sourceId": "7",
+                "tags": "Relationship",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/users/* & OpenAPI",
+                "destinationId": "17",
+                "id": "75",
+                "sourceId": "7",
+                "tags": "Relationship",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/interactions, /history, /analytics",
+                "destinationId": "21",
+                "id": "76",
+                "sourceId": "7",
+                "tags": "Relationship",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/feed/*, /similar",
+                "destinationId": "27",
+                "id": "77",
+                "sourceId": "7",
+                "tags": "Relationship",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/recsys/*",
+                "destinationId": "34",
+                "id": "78",
+                "sourceId": "7",
+                "tags": "Relationship",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/articles/*",
+                "destinationId": "13",
+                "id": "81",
+                "linkedRelationshipId": "79",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/users/*",
+                "destinationId": "18",
+                "id": "84",
+                "linkedRelationshipId": "82",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/interactions",
+                "destinationId": "22",
+                "id": "87",
+                "linkedRelationshipId": "85",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/users/{id}/history",
+                "destinationId": "23",
+                "id": "89",
+                "linkedRelationshipId": "88",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/users/{id}/reactions/*",
+                "destinationId": "24",
+                "id": "91",
+                "linkedRelationshipId": "90",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/analytics/cold-stats",
+                "destinationId": "25",
+                "id": "93",
+                "linkedRelationshipId": "92",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/feed/{userId}",
+                "destinationId": "28",
+                "id": "96",
+                "linkedRelationshipId": "94",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/articles/{id}/similar",
+                "destinationId": "29",
+                "id": "98",
+                "linkedRelationshipId": "97",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "/api/v1/recsys/*",
+                "destinationId": "35",
+                "id": "101",
+                "linkedRelationshipId": "99",
+                "sourceId": "7",
+                "technology": "HTTP (Istio mTLS)"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "48",
+                "id": "164",
+                "sourceId": "7",
+                "tags": "Relationship",
+                "technology": "gRPC :4317"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "47",
+                "id": "165",
+                "linkedRelationshipId": "164",
+                "sourceId": "7",
+                "technology": "gRPC :4317"
+              }
+            ],
+            "tags": "Element,Container,Gateway",
+            "technology": "C# .NET 8, ASP.NET Core, YARP"
+          },
+          {
+            "components": [
+              {
+                "description": "ListArticles, GetArticle, LookupArticles, PublishArticle, BatchImportArticles",
+                "documentation": {},
+                "id": "13",
+                "name": "Article Vertical Slices",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.article.artEndpoints"
+                },
+                "relationships": [
+                  {
+                    "description": "Чтение/запись статей",
+                    "destinationId": "14",
+                    "id": "102",
+                    "sourceId": "13",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Публикация события",
+                    "destinationId": "15",
+                    "id": "103",
+                    "sourceId": "13",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IEndpoint Slices"
+              },
+              {
+                "description": "PostgreSQL CRUD + Valkey cache-aside (article:{id}, TTL 10m)",
+                "documentation": {},
+                "id": "14",
+                "name": "ArticleRepository",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.article.artRepo"
+                },
+                "relationships": [
+                  {
+                    "description": "SQL CRUD (articles)",
+                    "destinationId": "42",
+                    "id": "104",
+                    "sourceId": "14",
+                    "tags": "Relationship",
+                    "technology": "TCP :5432"
+                  },
+                  {
+                    "description": "Cache-aside (article:{id})",
+                    "destinationId": "44",
+                    "id": "106",
+                    "sourceId": "14",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Npgsql, StackExchange.Redis"
+              },
+              {
+                "description": "Публикация ArticlePublishedEvent в Kafka (key=articleId, Snappy)",
+                "documentation": {},
+                "id": "15",
+                "name": "ArticleEventPublisher",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.article.artPub"
+                },
+                "relationships": [
+                  {
+                    "description": "Produce articles.published",
+                    "destinationId": "45",
+                    "id": "109",
+                    "sourceId": "15",
+                    "tags": "Relationship",
+                    "technology": "Kafka :9092"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Confluent.Kafka"
+              },
+              {
+                "description": "Автоматическая инициализация схемы и индексов таблицы articles",
+                "documentation": {},
+                "id": "16",
+                "name": "ArticleSchemaInitializer",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.article.artInit"
+                },
+                "relationships": [
+                  {
+                    "description": "DDL схемы articles",
+                    "destinationId": "42",
+                    "id": "108",
+                    "sourceId": "16",
+                    "tags": "Relationship",
+                    "technology": "TCP :5432"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IHostedService"
+              }
+            ],
+            "description": "Каталог новостных статей (CRUD, batch-импорт, гидрация), публикация событий в Kafka",
+            "documentation": {},
+            "group": "Domain Microservices (Namespace: pulsefeed, istio-injection=enabled)",
+            "id": "12",
+            "name": "ArticleService",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.article"
+            },
+            "relationships": [
+              {
+                "description": "SQL CRUD (articles)",
+                "destinationId": "42",
+                "id": "105",
+                "linkedRelationshipId": "104",
+                "sourceId": "12",
+                "technology": "TCP :5432"
+              },
+              {
+                "description": "Cache-aside (article:{id})",
+                "destinationId": "44",
+                "id": "107",
+                "linkedRelationshipId": "106",
+                "sourceId": "12",
+                "technology": "RESP :6379"
+              },
+              {
+                "description": "Produce articles.published",
+                "destinationId": "45",
+                "id": "110",
+                "linkedRelationshipId": "109",
+                "sourceId": "12",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "48",
+                "id": "168",
+                "sourceId": "12",
+                "tags": "Relationship",
+                "technology": "gRPC :4317"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "47",
+                "id": "169",
+                "linkedRelationshipId": "168",
+                "sourceId": "12",
+                "technology": "gRPC :4317"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "C# .NET 8, Npgsql, Confluent.Kafka"
+          },
+          {
+            "components": [
+              {
+                "description": "ListUsers, GetUser, CreateUser (+batch), UpdateUser (PATCH)",
+                "documentation": {},
+                "id": "18",
+                "name": "User Vertical Slices",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.users.usrEndpoints"
+                },
+                "relationships": [
+                  {
+                    "description": "CRUD профилей",
+                    "destinationId": "19",
+                    "id": "111",
+                    "sourceId": "18",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IEndpoint Slices"
+              },
+              {
+                "description": "PostgreSQL таблица users + Valkey cache-aside (user:profile:{id})",
+                "documentation": {},
+                "id": "19",
+                "name": "UserRepository",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.users.usrRepo"
+                },
+                "relationships": [
+                  {
+                    "description": "SQL CRUD (users)",
+                    "destinationId": "42",
+                    "id": "112",
+                    "sourceId": "19",
+                    "tags": "Relationship",
+                    "technology": "TCP :5432"
+                  },
+                  {
+                    "description": "Cache-aside (user:profile:{id})",
+                    "destinationId": "44",
+                    "id": "114",
+                    "sourceId": "19",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Npgsql, StackExchange.Redis"
+              },
+              {
+                "description": "Инициализация таблицы users и дефолтного профиля U10197",
+                "documentation": {},
+                "id": "20",
+                "name": "UserSchemaInitializer",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.users.usrInit"
+                },
+                "relationships": [
+                  {
+                    "description": "DDL схемы users",
+                    "destinationId": "42",
+                    "id": "116",
+                    "sourceId": "20",
+                    "tags": "Relationship",
+                    "technology": "TCP :5432"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IHostedService"
+              }
+            ],
+            "description": "Реестр профилей читателей (имя, email, предпочитаемые рубрики), кэш профилей",
+            "documentation": {},
+            "group": "Domain Microservices (Namespace: pulsefeed, istio-injection=enabled)",
+            "id": "17",
+            "name": "UserService",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.users"
+            },
+            "relationships": [
+              {
+                "description": "SQL CRUD (users)",
+                "destinationId": "42",
+                "id": "113",
+                "linkedRelationshipId": "112",
+                "sourceId": "17",
+                "technology": "TCP :5432"
+              },
+              {
+                "description": "Cache-aside (user:profile:{id})",
+                "destinationId": "44",
+                "id": "115",
+                "linkedRelationshipId": "114",
+                "sourceId": "17",
+                "technology": "RESP :6379"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "48",
+                "id": "170",
+                "sourceId": "17",
+                "tags": "Relationship",
+                "technology": "gRPC :4317"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "47",
+                "id": "171",
+                "linkedRelationshipId": "170",
+                "sourceId": "17",
+                "technology": "gRPC :4317"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "C# .NET 8, Npgsql"
+          },
+          {
+            "components": [
+              {
+                "description": "POST /api/v1/interactions -> синхронная запись в Kafka user.interactions (HTTP 202)",
+                "documentation": {},
+                "id": "22",
+                "name": "RecordInteraction Endpoint",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.interaction.intRecord"
+                },
+                "relationships": [
+                  {
+                    "description": "Produce user.interactions (key=userId)",
+                    "destinationId": "45",
+                    "id": "117",
+                    "sourceId": "22",
+                    "tags": "Relationship",
+                    "technology": "Kafka :9092"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice"
+              },
+              {
+                "description": "История Valkey + Event-Sourcing проекция активных like/bookmark из MongoDB",
+                "documentation": {},
+                "id": "23",
+                "name": "GetUserHistory Endpoint",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.interaction.intHistory"
+                },
+                "relationships": [
+                  {
+                    "description": "Чтение recent-списка",
+                    "destinationId": "44",
+                    "id": "119",
+                    "sourceId": "23",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  },
+                  {
+                    "description": "Event-Sourcing проекция like/bookmark",
+                    "destinationId": "43",
+                    "id": "121",
+                    "sourceId": "23",
+                    "tags": "Relationship",
+                    "technology": "Mongo :27017"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice"
+              },
+              {
+                "description": "DELETE /users/{id}/reactions/{type}/{aid} -> удаление в MongoDB + undo-событие в Kafka",
+                "documentation": {},
+                "id": "24",
+                "name": "RemoveReaction Endpoint",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.interaction.intRemove"
+                },
+                "relationships": [
+                  {
+                    "description": "Удаление активной реакции",
+                    "destinationId": "43",
+                    "id": "123",
+                    "sourceId": "24",
+                    "tags": "Relationship",
+                    "technology": "Mongo :27017"
+                  },
+                  {
+                    "description": "Produce unlike/unbookmark",
+                    "destinationId": "45",
+                    "id": "124",
+                    "sourceId": "24",
+                    "tags": "Relationship",
+                    "technology": "Kafka :9092"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice"
+              },
+              {
+                "description": "Aggregation Pipeline по MongoDB interactions_cold и articles_cold",
+                "documentation": {},
+                "id": "25",
+                "name": "GetColdAnalytics Endpoint",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.interaction.intAnalytics"
+                },
+                "relationships": [
+                  {
+                    "description": "Агрегации холодного архива",
+                    "destinationId": "43",
+                    "id": "125",
+                    "sourceId": "25",
+                    "tags": "Relationship",
+                    "technology": "Mongo :27017"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice"
+              },
+              {
+                "description": "Потребляет user.interactions и articles.published -> MongoDB Cold + Valkey recent/trending",
+                "documentation": {},
+                "id": "26",
+                "name": "KafkaColdArchiver Worker",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.interaction.intWorker"
+                },
+                "relationships": [
+                  {
+                    "description": "Архивирование событий и статей",
+                    "destinationId": "43",
+                    "id": "128",
+                    "sourceId": "26",
+                    "tags": "Relationship",
+                    "technology": "Mongo :27017"
+                  },
+                  {
+                    "description": "Обновление recent и trending ZSET",
+                    "destinationId": "44",
+                    "id": "129",
+                    "sourceId": "26",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "BackgroundService"
+              }
+            ],
+            "description": "Приём пользовательских событий, Event-Sourcing проекция реакций (like/unlike, bookmark/unbookmark) и холодное архивирование",
+            "documentation": {},
+            "group": "Domain Microservices (Namespace: pulsefeed, istio-injection=enabled)",
+            "id": "21",
+            "name": "InteractionService",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.interaction"
+            },
+            "relationships": [
+              {
+                "description": "Produce user.interactions (key=userId)",
+                "destinationId": "45",
+                "id": "118",
+                "linkedRelationshipId": "117",
+                "sourceId": "21",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Чтение recent-списка",
+                "destinationId": "44",
+                "id": "120",
+                "linkedRelationshipId": "119",
+                "sourceId": "21",
+                "technology": "RESP :6379"
+              },
+              {
+                "description": "Event-Sourcing проекция like/bookmark",
+                "destinationId": "43",
+                "id": "122",
+                "linkedRelationshipId": "121",
+                "sourceId": "21",
+                "technology": "Mongo :27017"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "48",
+                "id": "172",
+                "sourceId": "21",
+                "tags": "Relationship",
+                "technology": "gRPC :4317"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "47",
+                "id": "173",
+                "linkedRelationshipId": "172",
+                "sourceId": "21",
+                "technology": "gRPC :4317"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "C# .NET 8, MongoDB.Driver, Confluent.Kafka"
+          },
+          {
+            "components": [
+              {
+                "description": "GET /api/v1/feed/{userId}: Valkey cache -> RecSysClient -> ValkeyFallback -> ArticleCatalogClient",
+                "documentation": {},
+                "id": "28",
+                "name": "GetPersonalizedFeed Endpoint",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.feed.feedGet"
+                },
+                "relationships": [
+                  {
+                    "description": "Cache-aside (feed:{uid}:*)",
+                    "destinationId": "44",
+                    "id": "130",
+                    "sourceId": "28",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  },
+                  {
+                    "description": "Запрос ранжирования",
+                    "destinationId": "30",
+                    "id": "132",
+                    "sourceId": "28",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Fallback при 5xx / Circuit Open",
+                    "destinationId": "32",
+                    "id": "133",
+                    "sourceId": "28",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Гидрация метаданных",
+                    "destinationId": "31",
+                    "id": "134",
+                    "sourceId": "28",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice"
+              },
+              {
+                "description": "GET /api/v1/articles/{id}/similar (content / cf / category + fallback)",
+                "documentation": {},
+                "id": "29",
+                "name": "GetSimilarArticles Endpoint",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.feed.feedSim"
+                },
+                "relationships": [
+                  {
+                    "description": "Запрос похожих статей",
+                    "destinationId": "30",
+                    "id": "135",
+                    "sourceId": "29",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Fallback при отказе RecSys",
+                    "destinationId": "32",
+                    "id": "136",
+                    "sourceId": "29",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Гидрация метаданных",
+                    "destinationId": "31",
+                    "id": "137",
+                    "sourceId": "29",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Vertical Slice"
+              },
+              {
+                "description": "Typed HttpClient к RecSysService через Istio Circuit Breaker (Outlier Detection) и Retries",
+                "documentation": {},
+                "id": "30",
+                "name": "RecSysClient",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.feed.feedRecClient"
+                },
+                "relationships": [
+                  {
+                    "description": "GET /recommend, /similar (Istio CB + Retry)",
+                    "destinationId": "35",
+                    "id": "138",
+                    "sourceId": "30",
+                    "tags": "Relationship",
+                    "technology": "HTTP :8000"
+                  },
+                  {
+                    "description": "GET /recommend, /similar (Istio CB + Retry)",
+                    "destinationId": "34",
+                    "id": "139",
+                    "linkedRelationshipId": "138",
+                    "sourceId": "30",
+                    "technology": "HTTP :8000"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IHttpClientFactory"
+              },
+              {
+                "description": "Batch-гидрация метаданных статей POST /api/v1/articles/lookup",
+                "documentation": {},
+                "id": "31",
+                "name": "ArticleCatalogClient",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.feed.feedArtClient"
+                },
+                "relationships": [
+                  {
+                    "description": "POST /api/v1/articles/lookup",
+                    "destinationId": "13",
+                    "id": "142",
+                    "sourceId": "31",
+                    "tags": "Relationship",
+                    "technology": "HTTP :8080"
+                  },
+                  {
+                    "description": "POST /api/v1/articles/lookup",
+                    "destinationId": "12",
+                    "id": "143",
+                    "linkedRelationshipId": "142",
+                    "sourceId": "31",
+                    "technology": "HTTP :8080"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "IHttpClientFactory"
+              },
+              {
+                "description": "Автономный fallback на Valkey trending:articles / articles:fresh при отказе RecSys",
+                "documentation": {},
+                "id": "32",
+                "name": "ValkeyFallbackProvider",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.feed.feedFallback"
+                },
+                "relationships": [
+                  {
+                    "description": "ZREVRANGE trending:articles / articles:fresh",
+                    "destinationId": "44",
+                    "id": "146",
+                    "sourceId": "32",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "Resilience Component"
+              },
+              {
+                "description": "Инвалидирует feed:{uid}:* при кликах и обновляет articles:fresh при публикациях",
+                "documentation": {},
+                "id": "33",
+                "name": "FeedEventConsumer Worker",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.feed.feedWorker"
+                },
+                "relationships": [
+                  {
+                    "description": "Инвалидация feed:{uid}:* и запись articles:fresh",
+                    "destinationId": "44",
+                    "id": "149",
+                    "sourceId": "33",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "BackgroundService"
+              }
+            ],
+            "description": "Оркестрация персонализированной ленты и блока похожих статей, кэш-инвалидация и graceful fallback при отказе ML",
+            "documentation": {},
+            "group": "Domain Microservices (Namespace: pulsefeed, istio-injection=enabled)",
+            "id": "27",
+            "name": "FeedService",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.feed"
+            },
+            "relationships": [
+              {
+                "description": "Cache-aside (feed:{uid}:*)",
+                "destinationId": "44",
+                "id": "131",
+                "linkedRelationshipId": "130",
+                "sourceId": "27",
+                "technology": "RESP :6379"
+              },
+              {
+                "description": "GET /recommend, /similar (Istio CB + Retry)",
+                "destinationId": "35",
+                "id": "140",
+                "linkedRelationshipId": "138",
+                "sourceId": "27",
+                "technology": "HTTP :8000"
+              },
+              {
+                "description": "GET /recommend, /similar (Istio CB + Retry)",
+                "destinationId": "34",
+                "id": "141",
+                "linkedRelationshipId": "138",
+                "sourceId": "27",
+                "technology": "HTTP :8000"
+              },
+              {
+                "description": "POST /api/v1/articles/lookup",
+                "destinationId": "13",
+                "id": "144",
+                "linkedRelationshipId": "142",
+                "sourceId": "27",
+                "technology": "HTTP :8080"
+              },
+              {
+                "description": "POST /api/v1/articles/lookup",
+                "destinationId": "12",
+                "id": "145",
+                "linkedRelationshipId": "142",
+                "sourceId": "27",
+                "technology": "HTTP :8080"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "48",
+                "id": "174",
+                "sourceId": "27",
+                "tags": "Relationship",
+                "technology": "gRPC :4317"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "47",
+                "id": "175",
+                "linkedRelationshipId": "174",
+                "sourceId": "27",
+                "technology": "gRPC :4317"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "C# .NET 8, Typed HttpClient, Confluent.Kafka"
+          },
+          {
+            "components": [
+              {
+                "description": "/recommend, /similar, /metrics/offline, /admin/retrain, /admin/chaos (HTTP 503 injection)",
+                "documentation": {},
+                "id": "35",
+                "name": "FastAPI Router & Chaos Guard",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recApi"
+                },
+                "relationships": [
+                  {
+                    "description": "Гибридное ранжирование",
+                    "destinationId": "39",
+                    "id": "150",
+                    "sourceId": "35",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Popular / Same-Category",
+                    "destinationId": "40",
+                    "id": "151",
+                    "sourceId": "35",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Свежая история user:{uid}:recent",
+                    "destinationId": "44",
+                    "id": "152",
+                    "sourceId": "35",
+                    "tags": "Relationship",
+                    "technology": "RESP :6379"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "FastAPI"
+              },
+              {
+                "description": "TF-IDF (10k features, bigrams, English stopwords) + косинусное сходство с профилем пользователя",
+                "documentation": {},
+                "id": "36",
+                "name": "Content-Based (TF-IDF)",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recContent"
+                },
+                "tags": "Element,Component",
+                "technology": "scikit-learn"
+              },
+              {
+                "description": "Разреженная IUF/L2-нормализованная матрица совстречаемости айтемов S = R^T R",
+                "documentation": {},
+                "id": "37",
+                "name": "Item-Based CF",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recCf"
+                },
+                "tags": "Element,Component",
+                "technology": "SciPy CSR"
+              },
+              {
+                "description": "Низкоранговое разложение TruncatedSVD (48 латентных факторов)",
+                "documentation": {},
+                "id": "38",
+                "name": "Matrix Factorization (SVD)",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recSvd"
+                },
+                "tags": "Element,Component",
+                "technology": "scikit-learn"
+              },
+              {
+                "description": "0.65 Content + 0.20 CF + 0.05 SVD + 0.10 PopFresh + cap <= 3 статей рубрики в top-10",
+                "documentation": {},
+                "id": "39",
+                "name": "Hybrid Fusion & Diversity Reranker",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recHybrid"
+                },
+                "relationships": [
+                  {
+                    "description": "Вес 0.65",
+                    "destinationId": "36",
+                    "id": "154",
+                    "sourceId": "39",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Вес 0.20",
+                    "destinationId": "37",
+                    "id": "155",
+                    "sourceId": "39",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Вес 0.05",
+                    "destinationId": "38",
+                    "id": "156",
+                    "sourceId": "39",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "PopFresh 0.10",
+                    "destinationId": "40",
+                    "id": "157",
+                    "sourceId": "39",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "RecSysEngine"
+              },
+              {
+                "description": "Popular/Trending (cold-start) и Same-Category/Recently-Viewed",
+                "documentation": {},
+                "id": "40",
+                "name": "Heuristic Baselines",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recHeur"
+                },
+                "tags": "Element,Component",
+                "technology": "RecSysEngine"
+              },
+              {
+                "description": "Подписка на articles.published (онлайн TF-IDF индексация) и user.interactions (CTR метрики)",
+                "documentation": {},
+                "id": "41",
+                "name": "Online Kafka Updater",
+                "properties": {
+                  "structurizr.dsl.identifier": "pulsefeed.recsys.recKafka"
+                },
+                "relationships": [
+                  {
+                    "description": "Инкрементальная TF-IDF индексация",
+                    "destinationId": "36",
+                    "id": "160",
+                    "sourceId": "41",
+                    "tags": "Relationship"
+                  },
+                  {
+                    "description": "Онлайн-популярность и CTR",
+                    "destinationId": "40",
+                    "id": "161",
+                    "sourceId": "41",
+                    "tags": "Relationship"
+                  }
+                ],
+                "tags": "Element,Component",
+                "technology": "confluent-kafka"
+              }
+            ],
+            "description": "ML- и эвристическое ранжирование новостей, онлайн-обновление из Kafka, офлайн-метрики и Chaos-эндпоинт",
+            "documentation": {},
+            "group": "Domain Microservices (Namespace: pulsefeed, istio-injection=enabled)",
+            "id": "34",
+            "name": "RecSysService",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.recsys"
+            },
+            "relationships": [
+              {
+                "description": "Свежая история user:{uid}:recent",
+                "destinationId": "44",
+                "id": "153",
+                "linkedRelationshipId": "152",
+                "sourceId": "34",
+                "technology": "RESP :6379"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "48",
+                "id": "176",
+                "sourceId": "34",
+                "tags": "Relationship",
+                "technology": "gRPC :4317"
+              },
+              {
+                "description": "OTLP трейсы",
+                "destinationId": "47",
+                "id": "177",
+                "linkedRelationshipId": "176",
+                "sourceId": "34",
+                "technology": "gRPC :4317"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "Python 3.12, FastAPI, scikit-learn, SciPy"
+          },
+          {
+            "description": "OLTP RDBMS: таблицы articles и users (ACID, B-Tree индексы, TEXT[] массивы)",
+            "documentation": {},
+            "group": "Data & Streaming Tier (Namespace: data, CiliumNetworkPolicy)",
+            "id": "42",
+            "name": "PostgreSQL 16",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.postgres"
+            },
+            "tags": "Element,Container,Database",
+            "technology": "PostgreSQL 16 Alpine"
+          },
+          {
+            "description": "NoSQL холодное хранилище: коллекции interactions_cold и articles_cold",
+            "documentation": {},
+            "group": "Data & Streaming Tier (Namespace: data, CiliumNetworkPolicy)",
+            "id": "43",
+            "name": "MongoDB 7",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.mongodb"
+            },
+            "tags": "Element,Container,Database",
+            "technology": "MongoDB 7"
+          },
+          {
+            "description": "In-memory кэш (article/feed/user), счётчики Rate Limiter, recent-история и trending ZSET для fallback",
+            "documentation": {},
+            "group": "Data & Streaming Tier (Namespace: data, CiliumNetworkPolicy)",
+            "id": "44",
+            "name": "Valkey 8",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.valkey"
+            },
+            "tags": "Element,Container,Database",
+            "technology": "Valkey 8 Alpine"
+          },
+          {
+            "description": "Событийная шина EDA без ZooKeeper: топики articles.published (3p) и user.interactions (3p)",
+            "documentation": {},
+            "group": "Data & Streaming Tier (Namespace: data, CiliumNetworkPolicy)",
+            "id": "45",
+            "name": "Apache Kafka 3.8 (KRaft)",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.kafka"
+            },
+            "relationships": [
+              {
+                "description": "Consume (interaction-cold-archiver)",
+                "destinationId": "26",
+                "id": "126",
+                "sourceId": "45",
+                "tags": "Relationship",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Consume (interaction-cold-archiver)",
+                "destinationId": "21",
+                "id": "127",
+                "linkedRelationshipId": "126",
+                "sourceId": "45",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Consume (feed-cache-invalidator)",
+                "destinationId": "33",
+                "id": "147",
+                "sourceId": "45",
+                "tags": "Relationship",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Consume (feed-cache-invalidator)",
+                "destinationId": "27",
+                "id": "148",
+                "linkedRelationshipId": "147",
+                "sourceId": "45",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Consume (recsys-online-updater)",
+                "destinationId": "41",
+                "id": "158",
+                "sourceId": "45",
+                "tags": "Relationship",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Consume (recsys-online-updater)",
+                "destinationId": "34",
+                "id": "159",
+                "linkedRelationshipId": "158",
+                "sourceId": "45",
+                "technology": "Kafka :9092"
+              }
+            ],
+            "tags": "Element,Container,Queue",
+            "technology": "Apache Kafka 3.8"
+          },
+          {
+            "description": "kafka-exporter (:9308) и valkey-exporter (:9121) для Prometheus",
+            "documentation": {},
+            "group": "Data & Streaming Tier (Namespace: data, CiliumNetworkPolicy)",
+            "id": "46",
+            "name": "Data Exporters",
+            "properties": {
+              "structurizr.dsl.identifier": "pulsefeed.exporters"
+            },
+            "relationships": [
+              {
+                "description": "Сбор оффсетов и consumer lag",
+                "destinationId": "45",
+                "id": "162",
+                "sourceId": "46",
+                "tags": "Relationship",
+                "technology": "Kafka :9092"
+              },
+              {
+                "description": "Сбор статистики кэша",
+                "destinationId": "44",
+                "id": "163",
+                "sourceId": "46",
+                "tags": "Relationship",
+                "technology": "RESP :6379"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "Go Exporters"
+          }
+        ],
+        "description": "Распределённая микросервисная платформа персонализированной новостной ленты (C# .NET 8 + Python FastAPI + Kafka EDA + RecSys)",
+        "documentation": {},
+        "id": "5",
+        "name": "PulseFeed Platform",
+        "properties": {
+          "structurizr.dsl.identifier": "pulsefeed"
+        },
+        "relationships": [
+          {
+            "description": "OTLP трейсы",
+            "destinationId": "48",
+            "id": "166",
+            "linkedRelationshipId": "164",
+            "sourceId": "5",
+            "technology": "gRPC :4317"
+          },
+          {
+            "description": "OTLP трейсы",
+            "destinationId": "47",
+            "id": "167",
+            "linkedRelationshipId": "164",
+            "sourceId": "5",
+            "technology": "gRPC :4317"
+          }
+        ],
+        "tags": "Element,Software System"
+      },
+      {
+        "containers": [
+          {
+            "description": "Приём OTLP gRPC (:4317) трейсов от всех C# и Python сервисов, батчинг в Tempo",
+            "documentation": {},
+            "id": "48",
+            "name": "OpenTelemetry Collector",
+            "properties": {
+              "structurizr.dsl.identifier": "obs.otel"
+            },
+            "relationships": [
+              {
+                "description": "Экспорт батчей спанов",
+                "destinationId": "51",
+                "id": "178",
+                "sourceId": "48",
+                "tags": "Relationship",
+                "technology": "OTLP :4317"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "OTel Collector Contrib"
+          },
+          {
+            "description": "Сбор метрик (Envoy merged :15020 + exporters), 5 правил алертинга (Circuit Breaker, Rate Limit, Lag, Fallback)",
+            "documentation": {},
+            "id": "49",
+            "name": "Prometheus + Alertmanager",
+            "properties": {
+              "structurizr.dsl.identifier": "obs.prometheus"
+            },
+            "relationships": [
+              {
+                "description": "Scrape Envoy stats",
+                "destinationId": "6",
+                "id": "179",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape Envoy stats",
+                "destinationId": "5",
+                "id": "180",
+                "linkedRelationshipId": "179",
+                "sourceId": "49",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape merged metrics",
+                "destinationId": "7",
+                "id": "183",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape merged metrics",
+                "destinationId": "12",
+                "id": "185",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape merged metrics",
+                "destinationId": "17",
+                "id": "187",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape merged metrics",
+                "destinationId": "21",
+                "id": "189",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape merged metrics",
+                "destinationId": "27",
+                "id": "191",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape merged metrics",
+                "destinationId": "34",
+                "id": "193",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :15020"
+              },
+              {
+                "description": "Scrape Kafka & Valkey metrics",
+                "destinationId": "46",
+                "id": "195",
+                "sourceId": "49",
+                "tags": "Relationship",
+                "technology": "HTTP :9308 / :9121"
+              }
+            ],
+            "tags": "Element,Container,Database",
+            "technology": "Prometheus 2.55, Alertmanager 0.27"
+          },
+          {
+            "description": "Агрегация структурированных JSON-логов всех 13 приложений с TraceId",
+            "documentation": {},
+            "id": "50",
+            "name": "Loki + Promtail",
+            "properties": {
+              "structurizr.dsl.identifier": "obs.loki"
+            },
+            "tags": "Element,Container,Database",
+            "technology": "Grafana Loki 3.2"
+          },
+          {
+            "description": "Хранилище распределённых трейсов со сквозной связкой с Loki",
+            "documentation": {},
+            "id": "51",
+            "name": "Grafana Tempo",
+            "properties": {
+              "structurizr.dsl.identifier": "obs.tempo"
+            },
+            "tags": "Element,Container,Database",
+            "technology": "Grafana Tempo 2.6"
+          },
+          {
+            "description": "Преднастроенный дашборд PulseFeed (Gateway, Kafka, Istio CB, RecSys ML/Business) на :3000",
+            "documentation": {},
+            "id": "52",
+            "name": "Grafana",
+            "properties": {
+              "structurizr.dsl.identifier": "obs.grafana"
+            },
+            "relationships": [
+              {
+                "description": "PromQL дашборды",
+                "destinationId": "49",
+                "id": "197",
+                "sourceId": "52",
+                "tags": "Relationship",
+                "technology": "HTTP :9090"
+              },
+              {
+                "description": "LogQL + TraceId links",
+                "destinationId": "50",
+                "id": "198",
+                "sourceId": "52",
+                "tags": "Relationship",
+                "technology": "HTTP :3100"
+              },
+              {
+                "description": "Trace drill-down",
+                "destinationId": "51",
+                "id": "199",
+                "sourceId": "52",
+                "tags": "Relationship",
+                "technology": "HTTP :3200"
+              }
+            ],
+            "tags": "Element,Container",
+            "technology": "Grafana 11.3"
+          },
+          {
+            "description": "eBPF-наблюдаемость сетевых потоков L3/L4/L7 и проверка CiliumNetworkPolicy на :12000",
+            "documentation": {},
+            "id": "53",
+            "name": "Cilium Hubble UI",
+            "properties": {
+              "structurizr.dsl.identifier": "obs.hubble"
+            },
+            "tags": "Element,Container",
+            "technology": "Cilium 1.20 / Hubble"
+          }
+        ],
+        "description": "Сбор метрик, логов, распределённых трейсов, алертинг и eBPF-наблюдаемость",
+        "documentation": {},
+        "id": "47",
+        "name": "Observability Stack (PLG / LGTM)",
+        "properties": {
+          "structurizr.dsl.identifier": "obs"
+        },
+        "relationships": [
+          {
+            "description": "Scrape Envoy stats",
+            "destinationId": "6",
+            "id": "181",
+            "linkedRelationshipId": "179",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape Envoy stats",
+            "destinationId": "5",
+            "id": "182",
+            "linkedRelationshipId": "179",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape merged metrics",
+            "destinationId": "7",
+            "id": "184",
+            "linkedRelationshipId": "183",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape merged metrics",
+            "destinationId": "12",
+            "id": "186",
+            "linkedRelationshipId": "185",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape merged metrics",
+            "destinationId": "17",
+            "id": "188",
+            "linkedRelationshipId": "187",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape merged metrics",
+            "destinationId": "21",
+            "id": "190",
+            "linkedRelationshipId": "189",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape merged metrics",
+            "destinationId": "27",
+            "id": "192",
+            "linkedRelationshipId": "191",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape merged metrics",
+            "destinationId": "34",
+            "id": "194",
+            "linkedRelationshipId": "193",
+            "sourceId": "47",
+            "technology": "HTTP :15020"
+          },
+          {
+            "description": "Scrape Kafka & Valkey metrics",
+            "destinationId": "46",
+            "id": "196",
+            "linkedRelationshipId": "195",
+            "sourceId": "47",
+            "technology": "HTTP :9308 / :9121"
+          }
+        ],
+        "tags": "Element,Software System"
+      }
+    ]
+  },
+  "name": "PulseFeed",
+  "properties": {
+    "structurizr.inspection.error": "44",
+    "structurizr.dsl": "d29ya3NwYWNlICJQdWxzZUZlZWQiICJDNC3QvNC+0LTQtdC70Ywg0YDQsNGB0L/RgNC10LTQtdC70ZHQvdC90L7QuSDQv9C70LDRgtGE0L7RgNC80Ysg0L/QtdGA0YHQvtC90LDQu9C40LfQuNGA0L7QstCw0L3QvdC+0Lkg0LvQtdC90YLRiyDQvdC+0LLQvtGB0YLQtdC5INGBINGA0LXQutC+0LzQtdC90LTQsNGC0LXQu9GM0L3QvtC5INGB0LjRgdGC0LXQvNC+0LkgKERpc3RyaWJ1dGVkIFN5c3RlbSArIEluZnJhICsgUmVjU3lzKSIgewoKICAgICFpZGVudGlmaWVycyBoaWVyYXJjaGljYWwKCiAgICBtb2RlbCB7CiAgICAgICAgcmVhZGVyID0gcGVyc29uICLQp9C40YLQsNGC0LXQu9GMIiAi0J/RgNC+0YHQvNCw0YLRgNC40LLQsNC10YIg0L/QtdGA0YHQvtC90LDQu9C40LfQuNGA0L7QstCw0L3QvdGD0Y4g0LvQtdC90YLRgyDQvdC+0LLQvtGB0YLQtdC5LCDQvtGC0LrRgNGL0LLQsNC10YIg0YHRgtCw0YLRjNC4LCDRgdGC0LDQstC40YIg0LvQsNC50LrQuCDQuCDQt9Cw0LrQu9Cw0LTQutC4ICgvcmVhZGVyKSIKICAgICAgICBlZGl0b3IgPSBwZXJzb24gItCg0LXQtNCw0LrRgtC+0YAgLyBOZXdzcm9vbSIgItCf0YPQsdC70LjQutGD0LXRgiDRgdGA0L7Rh9C90YvQtSDQvdC+0LLQvtGB0YLQuCDQuCDRg9C/0YDQsNCy0LvRj9C10YIg0LrQsNGC0LDQu9C+0LPQvtC8INGB0YLQsNGC0LXQuSDRh9C10YDQtdC3IEFQSSDQuCDQsNC00LzQuNC90YHQutGD0Y4g0L/QsNC90LXQu9GMIgogICAgICAgIHNyZSA9IHBlcnNvbiAiU1JFIC8gTUwt0LjQvdC20LXQvdC10YAiICLQmtC+0L3RgtGA0L7Qu9C40YDRg9C10YIgU0xPLCDQvNC10YLRgNC40LrQuCBLYWZrYS9Jc3Rpby9SZWNTeXMsINCw0LvQtdGA0YLRiywg0LvQvtCz0LgsINGC0YDQtdC50YHRiyDQuCDQt9Cw0L/Rg9GB0LrQsNC10YIg0L3QsNCz0YDRg9C30L7Rh9C90YvQtS9jaGFvcy3RgtC10YHRgtGLIgoKICAgICAgICBkYXRhc2V0ID0gc29mdHdhcmVTeXN0ZW0gIk1pY3Jvc29mdCBNSU5ELXNtYWxsIiAi0J7RgtC60YDRi9GC0YvQuSDQsNC90LPQu9C+0Y/Qt9GL0YfQvdGL0Lkg0LTQsNGC0LDRgdC10YIg0L3QvtCy0L7RgdGC0LXQuSBNU04gTmV3cyAoMiA1MDkg0YHRgtCw0YLQtdC5LCAxIDAwMCDQv9C+0LvRjNC30L7QstCw0YLQtdC70LXQuSwgMjYgNTkwINC60LvQuNC60L7QsikiICJFeHRlcm5hbCIKCiAgICAgICAgcHVsc2VmZWVkID0gc29mdHdhcmVTeXN0ZW0gIlB1bHNlRmVlZCBQbGF0Zm9ybSIgItCg0LDRgdC/0YDQtdC00LXQu9GR0L3QvdCw0Y8g0LzQuNC60YDQvtGB0LXRgNCy0LjRgdC90LDRjyDQv9C70LDRgtGE0L7RgNC80LAg0L/QtdGA0YHQvtC90LDQu9C40LfQuNGA0L7QstCw0L3QvdC+0Lkg0L3QvtCy0L7RgdGC0L3QvtC5INC70LXQvdGC0YsgKEMjIC5ORVQgOCArIFB5dGhvbiBGYXN0QVBJICsgS2Fma2EgRURBICsgUmVjU3lzKSIgewoKICAgICAgICAgICAgZ3JvdXAgIlJvdXRpbmcgJiBFZGdlIChOYW1lc3BhY2U6IGlzdGlvLXN5c3RlbSAmIHB1bHNlZmVlZCkiIHsKICAgICAgICAgICAgICAgIGluZ3Jlc3MgPSBjb250YWluZXIgIklzdGlvIEluZ3Jlc3NHYXRld2F5IiAi0KLQvtGH0LrQsCDQstGF0L7QtNCwINC60LvQsNGB0YLQtdGA0LAgKEVkZ2UgTDcgSFRUUCA6ODAgLT4gTm9kZVBvcnQgOjMwMDgwKSwg0LHQsNC70LDQvdGB0LjRgNC+0LLQutCwINGC0YDQsNGE0LjQutCwINC90LAg0YDQtdC/0LvQuNC60LggR2F0ZXdheVNlcnZpY2UiICJFbnZveSBQcm94eSwgSXN0aW8gMS4zMiIgIkdhdGV3YXkiCiAgICAgICAgICAgICAgICBnYXRld2F5ID0gY29udGFpbmVyICJHYXRld2F5U2VydmljZSIgIllBUlAgQVBJIEdhdGV3YXkgKNC80LDRgNGI0YDRg9GC0LjQt9Cw0YbQuNGPIFVSTCDQv9C+INGB0LXRgNCy0LjRgdCw0LwpLCBWYWxrZXkgUmF0ZSBMaW1pdGVyICgxMjAvMTBzLCBzdHJpY3QgNS8xMHMpLCBTd2FnZ2VyICgvc3dhZ2dlciksINCf0L7RgNGC0LDQuyDRh9C40YLQsNGC0LXQu9GPICgvcmVhZGVyKSDQuCDQkNC00LzQuNC90YHQutCw0Y8g0L/QsNC90LXQu9GMICgvKSIgIkMjIC5ORVQgOCwgQVNQLk5FVCBDb3JlLCBZQVJQIiAiR2F0ZXdheSIgewogICAgICAgICAgICAgICAgICAgIGd3UmF0ZUxpbWl0ID0gY29tcG9uZW50ICJWYWxrZXlSYXRlTGltaXRpbmdNaWRkbGV3YXJlIiAi0KDQsNGB0L/RgNC10LTQtdC70ZHQvdC90YvQuSBmaXhlZC13aW5kb3cgUmF0ZSBMaW1pdGVyINGH0LXRgNC10LcgVmFsa2V5IElOQ1IrRVhQSVJFIChIVFRQIDQyOSwgZmFpbC1vcGVuKSIgIklNaWRkbGV3YXJlIgogICAgICAgICAgICAgICAgICAgIGd3WWFycCA9IGNvbXBvbmVudCAiWUFSUCBSZXZlcnNlIFByb3h5IiAi0JTQtdC60LvQsNGA0LDRgtC40LLQvdCw0Y8gTDct0LzQsNGA0YjRgNGD0YLQuNC30LDRhtC40Y8g0LjQtyBhcHBzZXR0aW5ncy5qc29uINC90LAgNSDQtNC+0LzQtdC90L3Ri9GFINC80LjQutGA0L7RgdC10YDQstC40YHQvtCyIiAiWUFSUCAyLjIiCiAgICAgICAgICAgICAgICAgICAgZ3dTd2FnZ2VyID0gY29tcG9uZW50ICJTd2FnZ2VyUHJveHlFbmRwb2ludHMiICLQn9GA0L7QutGB0LjRgNC+0LLQsNC90LjQtSBPcGVuQVBJIEpTT04g0LLRgdC10YUgNSDQvNC40LrRgNC+0YHQtdGA0LLQuNGB0L7QsiDQsiDQtdC00LjQvdGL0LkgU3dhZ2dlciBVSSAoL3N3YWdnZXIpIiAiVmVydGljYWwgU2xpY2UgKElFbmRwb2ludCkiCiAgICAgICAgICAgICAgICAgICAgZ3dTdGF0aWMgPSBjb21wb25lbnQgIlN0YXRpYyBXZWIgVUlzIiAi0J/QvtGA0YLQsNC7INGH0LjRgtCw0YLQtdC70Y8gKC9yZWFkZXIpINC4INCQ0LTQvNC40L3RgdC60LDRjyDQv9Cw0L3QtdC70YwgKC8pIiAiSFRNTDUsIENTUzMsIFZhbmlsbGEgSlMiCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIGdyb3VwICJEb21haW4gTWljcm9zZXJ2aWNlcyAoTmFtZXNwYWNlOiBwdWxzZWZlZWQsIGlzdGlvLWluamVjdGlvbj1lbmFibGVkKSIgewogICAgICAgICAgICAgICAgYXJ0aWNsZSA9IGNvbnRhaW5lciAiQXJ0aWNsZVNlcnZpY2UiICLQmtCw0YLQsNC70L7QsyDQvdC+0LLQvtGB0YLQvdGL0YUg0YHRgtCw0YLQtdC5IChDUlVELCBiYXRjaC3QuNC80L/QvtGA0YIsINCz0LjQtNGA0LDRhtC40Y8pLCDQv9GD0LHQu9C40LrQsNGG0LjRjyDRgdC+0LHRi9GC0LjQuSDQsiBLYWZrYSIgIkMjIC5ORVQgOCwgTnBnc3FsLCBDb25mbHVlbnQuS2Fma2EiIHsKICAgICAgICAgICAgICAgICAgICBhcnRFbmRwb2ludHMgPSBjb21wb25lbnQgIkFydGljbGUgVmVydGljYWwgU2xpY2VzIiAiTGlzdEFydGljbGVzLCBHZXRBcnRpY2xlLCBMb29rdXBBcnRpY2xlcywgUHVibGlzaEFydGljbGUsIEJhdGNoSW1wb3J0QXJ0aWNsZXMiICJJRW5kcG9pbnQgU2xpY2VzIgogICAgICAgICAgICAgICAgICAgIGFydFJlcG8gPSBjb21wb25lbnQgIkFydGljbGVSZXBvc2l0b3J5IiAiUG9zdGdyZVNRTCBDUlVEICsgVmFsa2V5IGNhY2hlLWFzaWRlIChhcnRpY2xlOntpZH0sIFRUTCAxMG0pIiAiTnBnc3FsLCBTdGFja0V4Y2hhbmdlLlJlZGlzIgogICAgICAgICAgICAgICAgICAgIGFydFB1YiA9IGNvbXBvbmVudCAiQXJ0aWNsZUV2ZW50UHVibGlzaGVyIiAi0J/Rg9Cx0LvQuNC60LDRhtC40Y8gQXJ0aWNsZVB1Ymxpc2hlZEV2ZW50INCyIEthZmthIChrZXk9YXJ0aWNsZUlkLCBTbmFwcHkpIiAiQ29uZmx1ZW50LkthZmthIgogICAgICAgICAgICAgICAgICAgIGFydEluaXQgPSBjb21wb25lbnQgIkFydGljbGVTY2hlbWFJbml0aWFsaXplciIgItCQ0LLRgtC+0LzQsNGC0LjRh9C10YHQutCw0Y8g0LjQvdC40YbQuNCw0LvQuNC30LDRhtC40Y8g0YHRhdC10LzRiyDQuCDQuNC90LTQtdC60YHQvtCyINGC0LDQsdC70LjRhtGLIGFydGljbGVzIiAiSUhvc3RlZFNlcnZpY2UiCiAgICAgICAgICAgICAgICB9CgogICAgICAgICAgICAgICAgdXNlcnMgPSBjb250YWluZXIgIlVzZXJTZXJ2aWNlIiAi0KDQtdC10YHRgtGAINC/0YDQvtGE0LjQu9C10Lkg0YfQuNGC0LDRgtC10LvQtdC5ICjQuNC80Y8sIGVtYWlsLCDQv9GA0LXQtNC/0L7Rh9C40YLQsNC10LzRi9C1INGA0YPQsdGA0LjQutC4KSwg0LrRjdGIINC/0YDQvtGE0LjQu9C10LkiICJDIyAuTkVUIDgsIE5wZ3NxbCIgewogICAgICAgICAgICAgICAgICAgIHVzckVuZHBvaW50cyA9IGNvbXBvbmVudCAiVXNlciBWZXJ0aWNhbCBTbGljZXMiICJMaXN0VXNlcnMsIEdldFVzZXIsIENyZWF0ZVVzZXIgKCtiYXRjaCksIFVwZGF0ZVVzZXIgKFBBVENIKSIgIklFbmRwb2ludCBTbGljZXMiCiAgICAgICAgICAgICAgICAgICAgdXNyUmVwbyA9IGNvbXBvbmVudCAiVXNlclJlcG9zaXRvcnkiICJQb3N0Z3JlU1FMINGC0LDQsdC70LjRhtCwIHVzZXJzICsgVmFsa2V5IGNhY2hlLWFzaWRlICh1c2VyOnByb2ZpbGU6e2lkfSkiICJOcGdzcWwsIFN0YWNrRXhjaGFuZ2UuUmVkaXMiCiAgICAgICAgICAgICAgICAgICAgdXNySW5pdCA9IGNvbXBvbmVudCAiVXNlclNjaGVtYUluaXRpYWxpemVyIiAi0JjQvdC40YbQuNCw0LvQuNC30LDRhtC40Y8g0YLQsNCx0LvQuNGG0YsgdXNlcnMg0Lgg0LTQtdGE0L7Qu9GC0L3QvtCz0L4g0L/RgNC+0YTQuNC70Y8gVTEwMTk3IiAiSUhvc3RlZFNlcnZpY2UiCiAgICAgICAgICAgICAgICB9CgogICAgICAgICAgICAgICAgaW50ZXJhY3Rpb24gPSBjb250YWluZXIgIkludGVyYWN0aW9uU2VydmljZSIgItCf0YDQuNGR0Lwg0L/QvtC70YzQt9C+0LLQsNGC0LXQu9GM0YHQutC40YUg0YHQvtCx0YvRgtC40LksIEV2ZW50LVNvdXJjaW5nINC/0YDQvtC10LrRhtC40Y8g0YDQtdCw0LrRhtC40LkgKGxpa2UvdW5saWtlLCBib29rbWFyay91bmJvb2ttYXJrKSDQuCDRhdC+0LvQvtC00L3QvtC1INCw0YDRhdC40LLQuNGA0L7QstCw0L3QuNC1IiAiQyMgLk5FVCA4LCBNb25nb0RCLkRyaXZlciwgQ29uZmx1ZW50LkthZmthIiB7CiAgICAgICAgICAgICAgICAgICAgaW50UmVjb3JkID0gY29tcG9uZW50ICJSZWNvcmRJbnRlcmFjdGlvbiBFbmRwb2ludCIgIlBPU1QgL2FwaS92MS9pbnRlcmFjdGlvbnMgLT4g0YHQuNC90YXRgNC+0L3QvdCw0Y8g0LfQsNC/0LjRgdGMINCyIEthZmthIHVzZXIuaW50ZXJhY3Rpb25zIChIVFRQIDIwMikiICJWZXJ0aWNhbCBTbGljZSIKICAgICAgICAgICAgICAgICAgICBpbnRIaXN0b3J5ID0gY29tcG9uZW50ICJHZXRVc2VySGlzdG9yeSBFbmRwb2ludCIgItCY0YHRgtC+0YDQuNGPIFZhbGtleSArIEV2ZW50LVNvdXJjaW5nINC/0YDQvtC10LrRhtC40Y8g0LDQutGC0LjQstC90YvRhSBsaWtlL2Jvb2ttYXJrINC40LcgTW9uZ29EQiIgIlZlcnRpY2FsIFNsaWNlIgogICAgICAgICAgICAgICAgICAgIGludFJlbW92ZSA9IGNvbXBvbmVudCAiUmVtb3ZlUmVhY3Rpb24gRW5kcG9pbnQiICJERUxFVEUgL3VzZXJzL3tpZH0vcmVhY3Rpb25zL3t0eXBlfS97YWlkfSAtPiDRg9C00LDQu9C10L3QuNC1INCyIE1vbmdvREIgKyB1bmRvLdGB0L7QsdGL0YLQuNC1INCyIEthZmthIiAiVmVydGljYWwgU2xpY2UiCiAgICAgICAgICAgICAgICAgICAgaW50QW5hbHl0aWNzID0gY29tcG9uZW50ICJHZXRDb2xkQW5hbHl0aWNzIEVuZHBvaW50IiAiQWdncmVnYXRpb24gUGlwZWxpbmUg0L/QviBNb25nb0RCIGludGVyYWN0aW9uc19jb2xkINC4IGFydGljbGVzX2NvbGQiICJWZXJ0aWNhbCBTbGljZSIKICAgICAgICAgICAgICAgICAgICBpbnRXb3JrZXIgPSBjb21wb25lbnQgIkthZmthQ29sZEFyY2hpdmVyIFdvcmtlciIgItCf0L7RgtGA0LXQsdC70Y/QtdGCIHVzZXIuaW50ZXJhY3Rpb25zINC4IGFydGljbGVzLnB1Ymxpc2hlZCAtPiBNb25nb0RCIENvbGQgKyBWYWxrZXkgcmVjZW50L3RyZW5kaW5nIiAiQmFja2dyb3VuZFNlcnZpY2UiCiAgICAgICAgICAgICAgICB9CgogICAgICAgICAgICAgICAgZmVlZCA9IGNvbnRhaW5lciAiRmVlZFNlcnZpY2UiICLQntGA0LrQtdGB0YLRgNCw0YbQuNGPINC/0LXRgNGB0L7QvdCw0LvQuNC30LjRgNC+0LLQsNC90L3QvtC5INC70LXQvdGC0Ysg0Lgg0LHQu9C+0LrQsCDQv9C+0YXQvtC20LjRhSDRgdGC0LDRgtC10LksINC60Y3RiC3QuNC90LLQsNC70LjQtNCw0YbQuNGPINC4IGdyYWNlZnVsIGZhbGxiYWNrINC/0YDQuCDQvtGC0LrQsNC30LUgTUwiICJDIyAuTkVUIDgsIFR5cGVkIEh0dHBDbGllbnQsIENvbmZsdWVudC5LYWZrYSIgewogICAgICAgICAgICAgICAgICAgIGZlZWRHZXQgPSBjb21wb25lbnQgIkdldFBlcnNvbmFsaXplZEZlZWQgRW5kcG9pbnQiICJHRVQgL2FwaS92MS9mZWVkL3t1c2VySWR9OiBWYWxrZXkgY2FjaGUgLT4gUmVjU3lzQ2xpZW50IC0+IFZhbGtleUZhbGxiYWNrIC0+IEFydGljbGVDYXRhbG9nQ2xpZW50IiAiVmVydGljYWwgU2xpY2UiCiAgICAgICAgICAgICAgICAgICAgZmVlZFNpbSA9IGNvbXBvbmVudCAiR2V0U2ltaWxhckFydGljbGVzIEVuZHBvaW50IiAiR0VUIC9hcGkvdjEvYXJ0aWNsZXMve2lkfS9zaW1pbGFyIChjb250ZW50IC8gY2YgLyBjYXRlZ29yeSArIGZhbGxiYWNrKSIgIlZlcnRpY2FsIFNsaWNlIgogICAgICAgICAgICAgICAgICAgIGZlZWRSZWNDbGllbnQgPSBjb21wb25lbnQgIlJlY1N5c0NsaWVudCIgIlR5cGVkIEh0dHBDbGllbnQg0LogUmVjU3lzU2VydmljZSDRh9C10YDQtdC3IElzdGlvIENpcmN1aXQgQnJlYWtlciAoT3V0bGllciBEZXRlY3Rpb24pINC4IFJldHJpZXMiICJJSHR0cENsaWVudEZhY3RvcnkiCiAgICAgICAgICAgICAgICAgICAgZmVlZEFydENsaWVudCA9IGNvbXBvbmVudCAiQXJ0aWNsZUNhdGFsb2dDbGllbnQiICJCYXRjaC3Qs9C40LTRgNCw0YbQuNGPINC80LXRgtCw0LTQsNC90L3Ri9GFINGB0YLQsNGC0LXQuSBQT1NUIC9hcGkvdjEvYXJ0aWNsZXMvbG9va3VwIiAiSUh0dHBDbGllbnRGYWN0b3J5IgogICAgICAgICAgICAgICAgICAgIGZlZWRGYWxsYmFjayA9IGNvbXBvbmVudCAiVmFsa2V5RmFsbGJhY2tQcm92aWRlciIgItCQ0LLRgtC+0L3QvtC80L3Ri9C5IGZhbGxiYWNrINC90LAgVmFsa2V5IHRyZW5kaW5nOmFydGljbGVzIC8gYXJ0aWNsZXM6ZnJlc2gg0L/RgNC4INC+0YLQutCw0LfQtSBSZWNTeXMiICJSZXNpbGllbmNlIENvbXBvbmVudCIKICAgICAgICAgICAgICAgICAgICBmZWVkV29ya2VyID0gY29tcG9uZW50ICJGZWVkRXZlbnRDb25zdW1lciBXb3JrZXIiICLQmNC90LLQsNC70LjQtNC40YDRg9C10YIgZmVlZDp7dWlkfToqINC/0YDQuCDQutC70LjQutCw0YUg0Lgg0L7QsdC90L7QstC70Y/QtdGCIGFydGljbGVzOmZyZXNoINC/0YDQuCDQv9GD0LHQu9C40LrQsNGG0LjRj9GFIiAiQmFja2dyb3VuZFNlcnZpY2UiCiAgICAgICAgICAgICAgICB9CgogICAgICAgICAgICAgICAgcmVjc3lzID0gY29udGFpbmVyICJSZWNTeXNTZXJ2aWNlIiAiTUwtINC4INGN0LLRgNC40YHRgtC40YfQtdGB0LrQvtC1INGA0LDQvdC20LjRgNC+0LLQsNC90LjQtSDQvdC+0LLQvtGB0YLQtdC5LCDQvtC90LvQsNC50L0t0L7QsdC90L7QstC70LXQvdC40LUg0LjQtyBLYWZrYSwg0L7RhNC70LDQudC9LdC80LXRgtGA0LjQutC4INC4IENoYW9zLdGN0L3QtNC/0L7QuNC90YIiICJQeXRob24gMy4xMiwgRmFzdEFQSSwgc2Npa2l0LWxlYXJuLCBTY2lQeSIgewogICAgICAgICAgICAgICAgICAgIHJlY0FwaSA9IGNvbXBvbmVudCAiRmFzdEFQSSBSb3V0ZXIgJiBDaGFvcyBHdWFyZCIgIi9yZWNvbW1lbmQsIC9zaW1pbGFyLCAvbWV0cmljcy9vZmZsaW5lLCAvYWRtaW4vcmV0cmFpbiwgL2FkbWluL2NoYW9zIChIVFRQIDUwMyBpbmplY3Rpb24pIiAiRmFzdEFQSSIKICAgICAgICAgICAgICAgICAgICByZWNDb250ZW50ID0gY29tcG9uZW50ICJDb250ZW50LUJhc2VkIChURi1JREYpIiAiVEYtSURGICgxMGsgZmVhdHVyZXMsIGJpZ3JhbXMsIEVuZ2xpc2ggc3RvcHdvcmRzKSArINC60L7RgdC40L3Rg9GB0L3QvtC1INGB0YXQvtC00YHRgtCy0L4g0YEg0L/RgNC+0YTQuNC70LXQvCDQv9C+0LvRjNC30L7QstCw0YLQtdC70Y8iICJzY2lraXQtbGVhcm4iCiAgICAgICAgICAgICAgICAgICAgcmVjQ2YgPSBjb21wb25lbnQgIkl0ZW0tQmFzZWQgQ0YiICLQoNCw0LfRgNC10LbQtdC90L3QsNGPIElVRi9MMi3QvdC+0YDQvNCw0LvQuNC30L7QstCw0L3QvdCw0Y8g0LzQsNGC0YDQuNGG0LAg0YHQvtCy0YHRgtGA0LXRh9Cw0LXQvNC+0YHRgtC4INCw0LnRgtC10LzQvtCyIFMgPSBSXlQgUiIgIlNjaVB5IENTUiIKICAgICAgICAgICAgICAgICAgICByZWNTdmQgPSBjb21wb25lbnQgIk1hdHJpeCBGYWN0b3JpemF0aW9uIChTVkQpIiAi0J3QuNC30LrQvtGA0LDQvdCz0L7QstC+0LUg0YDQsNC30LvQvtC20LXQvdC40LUgVHJ1bmNhdGVkU1ZEICg0OCDQu9Cw0YLQtdC90YLQvdGL0YUg0YTQsNC60YLQvtGA0L7QsikiICJzY2lraXQtbGVhcm4iCiAgICAgICAgICAgICAgICAgICAgcmVjSHlicmlkID0gY29tcG9uZW50ICJIeWJyaWQgRnVzaW9uICYgRGl2ZXJzaXR5IFJlcmFua2VyIiAiMC42NSBDb250ZW50ICsgMC4yMCBDRiArIDAuMDUgU1ZEICsgMC4xMCBQb3BGcmVzaCArIGNhcCA8PSAzINGB0YLQsNGC0LXQuSDRgNGD0LHRgNC40LrQuCDQsiB0b3AtMTAiICJSZWNTeXNFbmdpbmUiCiAgICAgICAgICAgICAgICAgICAgcmVjSGV1ciA9IGNvbXBvbmVudCAiSGV1cmlzdGljIEJhc2VsaW5lcyIgIlBvcHVsYXIvVHJlbmRpbmcgKGNvbGQtc3RhcnQpINC4IFNhbWUtQ2F0ZWdvcnkvUmVjZW50bHktVmlld2VkIiAiUmVjU3lzRW5naW5lIgogICAgICAgICAgICAgICAgICAgIHJlY0thZmthID0gY29tcG9uZW50ICJPbmxpbmUgS2Fma2EgVXBkYXRlciIgItCf0L7QtNC/0LjRgdC60LAg0L3QsCBhcnRpY2xlcy5wdWJsaXNoZWQgKNC+0L3Qu9Cw0LnQvSBURi1JREYg0LjQvdC00LXQutGB0LDRhtC40Y8pINC4IHVzZXIuaW50ZXJhY3Rpb25zIChDVFIg0LzQtdGC0YDQuNC60LgpIiAiY29uZmx1ZW50LWthZmthIgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CgogICAgICAgICAgICBncm91cCAiRGF0YSAmIFN0cmVhbWluZyBUaWVyIChOYW1lc3BhY2U6IGRhdGEsIENpbGl1bU5ldHdvcmtQb2xpY3kpIiB7CiAgICAgICAgICAgICAgICBwb3N0Z3JlcyA9IGNvbnRhaW5lciAiUG9zdGdyZVNRTCAxNiIgIk9MVFAgUkRCTVM6INGC0LDQsdC70LjRhtGLIGFydGljbGVzINC4IHVzZXJzIChBQ0lELCBCLVRyZWUg0LjQvdC00LXQutGB0YssIFRFWFRbXSDQvNCw0YHRgdC40LLRiykiICJQb3N0Z3JlU1FMIDE2IEFscGluZSIgIkRhdGFiYXNlIgogICAgICAgICAgICAgICAgbW9uZ29kYiA9IGNvbnRhaW5lciAiTW9uZ29EQiA3IiAiTm9TUUwg0YXQvtC70L7QtNC90L7QtSDRhdGA0LDQvdC40LvQuNGJ0LU6INC60L7Qu9C70LXQutGG0LjQuCBpbnRlcmFjdGlvbnNfY29sZCDQuCBhcnRpY2xlc19jb2xkIiAiTW9uZ29EQiA3IiAiRGF0YWJhc2UiCiAgICAgICAgICAgICAgICB2YWxrZXkgPSBjb250YWluZXIgIlZhbGtleSA4IiAiSW4tbWVtb3J5INC60Y3RiCAoYXJ0aWNsZS9mZWVkL3VzZXIpLCDRgdGH0ZHRgtGH0LjQutC4IFJhdGUgTGltaXRlciwgcmVjZW50LdC40YHRgtC+0YDQuNGPINC4IHRyZW5kaW5nIFpTRVQg0LTQu9GPIGZhbGxiYWNrIiAiVmFsa2V5IDggQWxwaW5lIiAiRGF0YWJhc2UiCiAgICAgICAgICAgICAgICBrYWZrYSA9IGNvbnRhaW5lciAiQXBhY2hlIEthZmthIDMuOCAoS1JhZnQpIiAi0KHQvtCx0YvRgtC40LnQvdCw0Y8g0YjQuNC90LAgRURBINCx0LXQtyBab29LZWVwZXI6INGC0L7Qv9C40LrQuCBhcnRpY2xlcy5wdWJsaXNoZWQgKDNwKSDQuCB1c2VyLmludGVyYWN0aW9ucyAoM3ApIiAiQXBhY2hlIEthZmthIDMuOCIgIlF1ZXVlIgogICAgICAgICAgICAgICAgZXhwb3J0ZXJzID0gY29udGFpbmVyICJEYXRhIEV4cG9ydGVycyIgImthZmthLWV4cG9ydGVyICg6OTMwOCkg0LggdmFsa2V5LWV4cG9ydGVyICg6OTEyMSkg0LTQu9GPIFByb21ldGhldXMiICJHbyBFeHBvcnRlcnMiCiAgICAgICAgICAgIH0KICAgICAgICB9CgogICAgICAgIG9icyA9IHNvZnR3YXJlU3lzdGVtICJPYnNlcnZhYmlsaXR5IFN0YWNrIChQTEcgLyBMR1RNKSIgItCh0LHQvtGAINC80LXRgtGA0LjQuiwg0LvQvtCz0L7Qsiwg0YDQsNGB0L/RgNC10LTQtdC70ZHQvdC90YvRhSDRgtGA0LXQudGB0L7Qsiwg0LDQu9C10YDRgtC40L3QsyDQuCBlQlBGLdC90LDQsdC70Y7QtNCw0LXQvNC+0YHRgtGMIiB7CiAgICAgICAgICAgIG90ZWwgPSBjb250YWluZXIgIk9wZW5UZWxlbWV0cnkgQ29sbGVjdG9yIiAi0J/RgNC40ZHQvCBPVExQIGdSUEMgKDo0MzE3KSDRgtGA0LXQudGB0L7QsiDQvtGCINCy0YHQtdGFIEMjINC4IFB5dGhvbiDRgdC10YDQstC40YHQvtCyLCDQsdCw0YLRh9C40L3QsyDQsiBUZW1wbyIgIk9UZWwgQ29sbGVjdG9yIENvbnRyaWIiCiAgICAgICAgICAgIHByb21ldGhldXMgPSBjb250YWluZXIgIlByb21ldGhldXMgKyBBbGVydG1hbmFnZXIiICLQodCx0L7RgCDQvNC10YLRgNC40LogKEVudm95IG1lcmdlZCA6MTUwMjAgKyBleHBvcnRlcnMpLCA1INC/0YDQsNCy0LjQuyDQsNC70LXRgNGC0LjQvdCz0LAgKENpcmN1aXQgQnJlYWtlciwgUmF0ZSBMaW1pdCwgTGFnLCBGYWxsYmFjaykiICJQcm9tZXRoZXVzIDIuNTUsIEFsZXJ0bWFuYWdlciAwLjI3IiAiRGF0YWJhc2UiCiAgICAgICAgICAgIGxva2kgPSBjb250YWluZXIgIkxva2kgKyBQcm9tdGFpbCIgItCQ0LPRgNC10LPQsNGG0LjRjyDRgdGC0YDRg9C60YLRg9GA0LjRgNC+0LLQsNC90L3Ri9GFIEpTT04t0LvQvtCz0L7QsiDQstGB0LXRhSAxMyDQv9GA0LjQu9C+0LbQtdC90LjQuSDRgSBUcmFjZUlkIiAiR3JhZmFuYSBMb2tpIDMuMiIgIkRhdGFiYXNlIgogICAgICAgICAgICB0ZW1wbyA9IGNvbnRhaW5lciAiR3JhZmFuYSBUZW1wbyIgItCl0YDQsNC90LjQu9C40YnQtSDRgNCw0YHQv9GA0LXQtNC10LvRkdC90L3Ri9GFINGC0YDQtdC50YHQvtCyINGB0L4g0YHQutCy0L7Qt9C90L7QuSDRgdCy0Y/Qt9C60L7QuSDRgSBMb2tpIiAiR3JhZmFuYSBUZW1wbyAyLjYiICJEYXRhYmFzZSIKICAgICAgICAgICAgZ3JhZmFuYSA9IGNvbnRhaW5lciAiR3JhZmFuYSIgItCf0YDQtdC00L3QsNGB0YLRgNC+0LXQvdC90YvQuSDQtNCw0YjQsdC+0YDQtCBQdWxzZUZlZWQgKEdhdGV3YXksIEthZmthLCBJc3RpbyBDQiwgUmVjU3lzIE1ML0J1c2luZXNzKSDQvdCwIDozMDAwIiAiR3JhZmFuYSAxMS4zIgogICAgICAgICAgICBodWJibGUgPSBjb250YWluZXIgIkNpbGl1bSBIdWJibGUgVUkiICJlQlBGLdC90LDQsdC70Y7QtNCw0LXQvNC+0YHRgtGMINGB0LXRgtC10LLRi9GFINC/0L7RgtC+0LrQvtCyIEwzL0w0L0w3INC4INC/0YDQvtCy0LXRgNC60LAgQ2lsaXVtTmV0d29ya1BvbGljeSDQvdCwIDoxMjAwMCIgIkNpbGl1bSAxLjIwIC8gSHViYmxlIgogICAgICAgIH0KCiAgICAgICAgIyAtLS0gQWN0b3IgcmVsYXRpb25zaGlwcyAtLS0KICAgICAgICByZWFkZXIgLT4gcHVsc2VmZWVkLmluZ3Jlc3MgItCn0YLQtdC90LjQtSDQu9C10L3RgtGLLCDQu9Cw0LnQutC4LCDQt9Cw0LrQu9Cw0LTQutC4LCDQv9GA0L7RhNC40LvRjCIgIkhUVFBTL0hUVFAgOjgwODAiCiAgICAgICAgZWRpdG9yIC0+IHB1bHNlZmVlZC5pbmdyZXNzICLQn9GD0LHQu9C40LrQsNGG0LjRjyDRgdGC0LDRgtC10LksINCw0L3QsNC70LjQtyDQvNC10YLRgNC40LoiICJIVFRQL1JFU1QgOjgwODAiCiAgICAgICAgc3JlIC0+IG9icy5ncmFmYW5hICLQkNC90LDQu9C40Lcg0LTQsNGI0LHQvtGA0LTQvtCyLCDQu9C+0LPQvtCyINC4INGC0YDQtdC50YHQvtCyIiAiSFRUUCA6MzAwMCIKICAgICAgICBzcmUgLT4gb2JzLnByb21ldGhldXMgIlByb21RTCDQuCDRgdGC0LDRgtGD0YEg0LDQu9C10YDRgtC+0LIiICJIVFRQIDo5MDkwIC8gOjkwOTMiCiAgICAgICAgc3JlIC0+IG9icy5odWJibGUgItCa0LDRgNGC0LAgZUJQRi3Qv9C+0YLQvtC60L7QsiIgIkhUVFAgOjEyMDAwIgogICAgICAgIHNyZSAtPiBwdWxzZWZlZWQuaW5ncmVzcyAi0J3QsNCz0YDRg9C30L7Rh9C90YvQtSDRgtC10YHRgtGLIExvY3VzdCDQuCBjaGFvcy3QstCw0LvQuNC00LDRhtC40Y8iICJIVFRQIDo4MDgwIgogICAgICAgIGRhdGFzZXQgLT4gcHVsc2VmZWVkLmFydGljbGUgItCf0LXRgNCy0LjRh9C90LDRjyDQt9Cw0LPRgNGD0LfQutCwIDIgNTA5INCw0L3Qs9C70L7Rj9C30YvRh9C90YvRhSDQvdC+0LLQvtGB0YLQtdC5IiAiQmF0Y2ggSlNPTiIKICAgICAgICBkYXRhc2V0IC0+IHB1bHNlZmVlZC51c2VycyAi0JfQsNCz0YDRg9C30LrQsCAxIDAwMCDQv9GA0L7RhNC40LvQtdC5INGH0LjRgtCw0YLQtdC70LXQuSIgIkJhdGNoIEpTT04iCiAgICAgICAgZGF0YXNldCAtPiBwdWxzZWZlZWQucmVjc3lzICLQntCx0YPRh9C10L3QuNC1INC4INC+0YTQu9Cw0LnQvS3QvtGG0LXQvdC60LAg0LzQvtC00LXQu9C10LkgKDgwLzIwIHNwbGl0KSIgIkpTT05MIgoKICAgICAgICAjIC0tLSBFZGdlICYgR2F0ZXdheSAtLS0KICAgICAgICBwdWxzZWZlZWQuaW5ncmVzcyAtPiBwdWxzZWZlZWQuZ2F0ZXdheSAiSW5ncmVzcy3QsdCw0LvQsNC90YHQuNGA0L7QstC60LAgKDIg0YDQtdC/0LvQuNC60LgpIiAiSFRUUCA6ODA4MCIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1JhdGVMaW1pdCAtPiBwdWxzZWZlZWQudmFsa2V5ICJJTkNSICsgRVhQSVJFINGB0YfRkdGC0YfQuNC60L7QsiDQutCy0L7RgiIgIlJFU1AgOjYzNzkiCiAgICAgICAgcHVsc2VmZWVkLmdhdGV3YXkuZ3dSYXRlTGltaXQgLT4gcHVsc2VmZWVkLmdhdGV3YXkuZ3dZYXJwICLQn9GA0L7Qv9GD0YHQuiDQt9Cw0L/RgNC+0YHQsCDQv9GA0Lgg0YHQvtCx0LvRjtC00LXQvdC40Lgg0LvQuNC80LjRgtCwIgogICAgICAgIHB1bHNlZmVlZC5nYXRld2F5Lmd3U3RhdGljIC0+IHB1bHNlZmVlZC5nYXRld2F5Lmd3WWFycCAi0JLRi9C30L7QstGLIFJFU1QgQVBJINC40Lcg0LHRgNCw0YPQt9C10YDQsCIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1N3YWdnZXIgLT4gcHVsc2VmZWVkLmdhdGV3YXkuZ3dZYXJwICLQkNCz0YDQtdCz0LDRhtC40Y8gT3BlbkFQSSBKU09OICgvc3dhZ2dlcikiCgogICAgICAgIHB1bHNlZmVlZC5nYXRld2F5IC0+IHB1bHNlZmVlZC5hcnRpY2xlICIvYXBpL3YxL2FydGljbGVzLyogJiBPcGVuQVBJIiAiSFRUUCAoSXN0aW8gbVRMUykiCiAgICAgICAgcHVsc2VmZWVkLmdhdGV3YXkgLT4gcHVsc2VmZWVkLnVzZXJzICIvYXBpL3YxL3VzZXJzLyogJiBPcGVuQVBJIiAiSFRUUCAoSXN0aW8gbVRMUykiCiAgICAgICAgcHVsc2VmZWVkLmdhdGV3YXkgLT4gcHVsc2VmZWVkLmludGVyYWN0aW9uICIvYXBpL3YxL2ludGVyYWN0aW9ucywgL2hpc3RvcnksIC9hbmFseXRpY3MiICJIVFRQIChJc3RpbyBtVExTKSIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheSAtPiBwdWxzZWZlZWQuZmVlZCAiL2FwaS92MS9mZWVkLyosIC9zaW1pbGFyIiAiSFRUUCAoSXN0aW8gbVRMUykiCiAgICAgICAgcHVsc2VmZWVkLmdhdGV3YXkgLT4gcHVsc2VmZWVkLnJlY3N5cyAiL2FwaS92MS9yZWNzeXMvKiIgIkhUVFAgKElzdGlvIG1UTFMpIgoKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1lhcnAgLT4gcHVsc2VmZWVkLmFydGljbGUuYXJ0RW5kcG9pbnRzICIvYXBpL3YxL2FydGljbGVzLyoiICJIVFRQIChJc3RpbyBtVExTKSIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1lhcnAgLT4gcHVsc2VmZWVkLnVzZXJzLnVzckVuZHBvaW50cyAiL2FwaS92MS91c2Vycy8qIiAiSFRUUCAoSXN0aW8gbVRMUykiCiAgICAgICAgcHVsc2VmZWVkLmdhdGV3YXkuZ3dZYXJwIC0+IHB1bHNlZmVlZC5pbnRlcmFjdGlvbi5pbnRSZWNvcmQgIi9hcGkvdjEvaW50ZXJhY3Rpb25zIiAiSFRUUCAoSXN0aW8gbVRMUykiCiAgICAgICAgcHVsc2VmZWVkLmdhdGV3YXkuZ3dZYXJwIC0+IHB1bHNlZmVlZC5pbnRlcmFjdGlvbi5pbnRIaXN0b3J5ICIvYXBpL3YxL3VzZXJzL3tpZH0vaGlzdG9yeSIgIkhUVFAgKElzdGlvIG1UTFMpIgogICAgICAgIHB1bHNlZmVlZC5nYXRld2F5Lmd3WWFycCAtPiBwdWxzZWZlZWQuaW50ZXJhY3Rpb24uaW50UmVtb3ZlICIvYXBpL3YxL3VzZXJzL3tpZH0vcmVhY3Rpb25zLyoiICJIVFRQIChJc3RpbyBtVExTKSIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1lhcnAgLT4gcHVsc2VmZWVkLmludGVyYWN0aW9uLmludEFuYWx5dGljcyAiL2FwaS92MS9hbmFseXRpY3MvY29sZC1zdGF0cyIgIkhUVFAgKElzdGlvIG1UTFMpIgogICAgICAgIHB1bHNlZmVlZC5nYXRld2F5Lmd3WWFycCAtPiBwdWxzZWZlZWQuZmVlZC5mZWVkR2V0ICIvYXBpL3YxL2ZlZWQve3VzZXJJZH0iICJIVFRQIChJc3RpbyBtVExTKSIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1lhcnAgLT4gcHVsc2VmZWVkLmZlZWQuZmVlZFNpbSAiL2FwaS92MS9hcnRpY2xlcy97aWR9L3NpbWlsYXIiICJIVFRQIChJc3RpbyBtVExTKSIKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheS5nd1lhcnAgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNBcGkgIi9hcGkvdjEvcmVjc3lzLyoiICJIVFRQIChJc3RpbyBtVExTKSIKCiAgICAgICAgIyAtLS0gQXJ0aWNsZVNlcnZpY2UgaW50ZXJuYWxzIC0tLQogICAgICAgIHB1bHNlZmVlZC5hcnRpY2xlLmFydEVuZHBvaW50cyAtPiBwdWxzZWZlZWQuYXJ0aWNsZS5hcnRSZXBvICLQp9GC0LXQvdC40LUv0LfQsNC/0LjRgdGMINGB0YLQsNGC0LXQuSIKICAgICAgICBwdWxzZWZlZWQuYXJ0aWNsZS5hcnRFbmRwb2ludHMgLT4gcHVsc2VmZWVkLmFydGljbGUuYXJ0UHViICLQn9GD0LHQu9C40LrQsNGG0LjRjyDRgdC+0LHRi9GC0LjRjyIKICAgICAgICBwdWxzZWZlZWQuYXJ0aWNsZS5hcnRSZXBvIC0+IHB1bHNlZmVlZC5wb3N0Z3JlcyAiU1FMIENSVUQgKGFydGljbGVzKSIgIlRDUCA6NTQzMiIKICAgICAgICBwdWxzZWZlZWQuYXJ0aWNsZS5hcnRSZXBvIC0+IHB1bHNlZmVlZC52YWxrZXkgIkNhY2hlLWFzaWRlIChhcnRpY2xlOntpZH0pIiAiUkVTUCA6NjM3OSIKICAgICAgICBwdWxzZWZlZWQuYXJ0aWNsZS5hcnRJbml0IC0+IHB1bHNlZmVlZC5wb3N0Z3JlcyAiRERMINGB0YXQtdC80YsgYXJ0aWNsZXMiICJUQ1AgOjU0MzIiCiAgICAgICAgcHVsc2VmZWVkLmFydGljbGUuYXJ0UHViIC0+IHB1bHNlZmVlZC5rYWZrYSAiUHJvZHVjZSBhcnRpY2xlcy5wdWJsaXNoZWQiICJLYWZrYSA6OTA5MiIKCiAgICAgICAgIyAtLS0gVXNlclNlcnZpY2UgaW50ZXJuYWxzIC0tLQogICAgICAgIHB1bHNlZmVlZC51c2Vycy51c3JFbmRwb2ludHMgLT4gcHVsc2VmZWVkLnVzZXJzLnVzclJlcG8gIkNSVUQg0L/RgNC+0YTQuNC70LXQuSIKICAgICAgICBwdWxzZWZlZWQudXNlcnMudXNyUmVwbyAtPiBwdWxzZWZlZWQucG9zdGdyZXMgIlNRTCBDUlVEICh1c2VycykiICJUQ1AgOjU0MzIiCiAgICAgICAgcHVsc2VmZWVkLnVzZXJzLnVzclJlcG8gLT4gcHVsc2VmZWVkLnZhbGtleSAiQ2FjaGUtYXNpZGUgKHVzZXI6cHJvZmlsZTp7aWR9KSIgIlJFU1AgOjYzNzkiCiAgICAgICAgcHVsc2VmZWVkLnVzZXJzLnVzckluaXQgLT4gcHVsc2VmZWVkLnBvc3RncmVzICJEREwg0YHRhdC10LzRiyB1c2VycyIgIlRDUCA6NTQzMiIKCiAgICAgICAgIyAtLS0gSW50ZXJhY3Rpb25TZXJ2aWNlIGludGVybmFscyAtLS0KICAgICAgICBwdWxzZWZlZWQuaW50ZXJhY3Rpb24uaW50UmVjb3JkIC0+IHB1bHNlZmVlZC5rYWZrYSAiUHJvZHVjZSB1c2VyLmludGVyYWN0aW9ucyAoa2V5PXVzZXJJZCkiICJLYWZrYSA6OTA5MiIKICAgICAgICBwdWxzZWZlZWQuaW50ZXJhY3Rpb24uaW50SGlzdG9yeSAtPiBwdWxzZWZlZWQudmFsa2V5ICLQp9GC0LXQvdC40LUgcmVjZW50LdGB0L/QuNGB0LrQsCIgIlJFU1AgOjYzNzkiCiAgICAgICAgcHVsc2VmZWVkLmludGVyYWN0aW9uLmludEhpc3RvcnkgLT4gcHVsc2VmZWVkLm1vbmdvZGIgIkV2ZW50LVNvdXJjaW5nINC/0YDQvtC10LrRhtC40Y8gbGlrZS9ib29rbWFyayIgIk1vbmdvIDoyNzAxNyIKICAgICAgICBwdWxzZWZlZWQuaW50ZXJhY3Rpb24uaW50UmVtb3ZlIC0+IHB1bHNlZmVlZC5tb25nb2RiICLQo9C00LDQu9C10L3QuNC1INCw0LrRgtC40LLQvdC+0Lkg0YDQtdCw0LrRhtC40LgiICJNb25nbyA6MjcwMTciCiAgICAgICAgcHVsc2VmZWVkLmludGVyYWN0aW9uLmludFJlbW92ZSAtPiBwdWxzZWZlZWQua2Fma2EgIlByb2R1Y2UgdW5saWtlL3VuYm9va21hcmsiICJLYWZrYSA6OTA5MiIKICAgICAgICBwdWxzZWZlZWQuaW50ZXJhY3Rpb24uaW50QW5hbHl0aWNzIC0+IHB1bHNlZmVlZC5tb25nb2RiICLQkNCz0YDQtdCz0LDRhtC40Lgg0YXQvtC70L7QtNC90L7Qs9C+INCw0YDRhdC40LLQsCIgIk1vbmdvIDoyNzAxNyIKICAgICAgICBwdWxzZWZlZWQua2Fma2EgLT4gcHVsc2VmZWVkLmludGVyYWN0aW9uLmludFdvcmtlciAiQ29uc3VtZSAoaW50ZXJhY3Rpb24tY29sZC1hcmNoaXZlcikiICJLYWZrYSA6OTA5MiIKICAgICAgICBwdWxzZWZlZWQuaW50ZXJhY3Rpb24uaW50V29ya2VyIC0+IHB1bHNlZmVlZC5tb25nb2RiICLQkNGA0YXQuNCy0LjRgNC+0LLQsNC90LjQtSDRgdC+0LHRi9GC0LjQuSDQuCDRgdGC0LDRgtC10LkiICJNb25nbyA6MjcwMTciCiAgICAgICAgcHVsc2VmZWVkLmludGVyYWN0aW9uLmludFdvcmtlciAtPiBwdWxzZWZlZWQudmFsa2V5ICLQntCx0L3QvtCy0LvQtdC90LjQtSByZWNlbnQg0LggdHJlbmRpbmcgWlNFVCIgIlJFU1AgOjYzNzkiCgogICAgICAgICMgLS0tIEZlZWRTZXJ2aWNlIGludGVybmFscyAtLS0KICAgICAgICBwdWxzZWZlZWQuZmVlZC5mZWVkR2V0IC0+IHB1bHNlZmVlZC52YWxrZXkgIkNhY2hlLWFzaWRlIChmZWVkOnt1aWR9OiopIiAiUkVTUCA6NjM3OSIKICAgICAgICBwdWxzZWZlZWQuZmVlZC5mZWVkR2V0IC0+IHB1bHNlZmVlZC5mZWVkLmZlZWRSZWNDbGllbnQgItCX0LDQv9GA0L7RgSDRgNCw0L3QttC40YDQvtCy0LDQvdC40Y8iCiAgICAgICAgcHVsc2VmZWVkLmZlZWQuZmVlZEdldCAtPiBwdWxzZWZlZWQuZmVlZC5mZWVkRmFsbGJhY2sgIkZhbGxiYWNrINC/0YDQuCA1eHggLyBDaXJjdWl0IE9wZW4iCiAgICAgICAgcHVsc2VmZWVkLmZlZWQuZmVlZEdldCAtPiBwdWxzZWZlZWQuZmVlZC5mZWVkQXJ0Q2xpZW50ICLQk9C40LTRgNCw0YbQuNGPINC80LXRgtCw0LTQsNC90L3Ri9GFIgogICAgICAgIHB1bHNlZmVlZC5mZWVkLmZlZWRTaW0gLT4gcHVsc2VmZWVkLmZlZWQuZmVlZFJlY0NsaWVudCAi0JfQsNC/0YDQvtGBINC/0L7RhdC+0LbQuNGFINGB0YLQsNGC0LXQuSIKICAgICAgICBwdWxzZWZlZWQuZmVlZC5mZWVkU2ltIC0+IHB1bHNlZmVlZC5mZWVkLmZlZWRGYWxsYmFjayAiRmFsbGJhY2sg0L/RgNC4INC+0YLQutCw0LfQtSBSZWNTeXMiCiAgICAgICAgcHVsc2VmZWVkLmZlZWQuZmVlZFNpbSAtPiBwdWxzZWZlZWQuZmVlZC5mZWVkQXJ0Q2xpZW50ICLQk9C40LTRgNCw0YbQuNGPINC80LXRgtCw0LTQsNC90L3Ri9GFIgogICAgICAgIHB1bHNlZmVlZC5mZWVkLmZlZWRSZWNDbGllbnQgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNBcGkgIkdFVCAvcmVjb21tZW5kLCAvc2ltaWxhciAoSXN0aW8gQ0IgKyBSZXRyeSkiICJIVFRQIDo4MDAwIgogICAgICAgIHB1bHNlZmVlZC5mZWVkLmZlZWRBcnRDbGllbnQgLT4gcHVsc2VmZWVkLmFydGljbGUuYXJ0RW5kcG9pbnRzICJQT1NUIC9hcGkvdjEvYXJ0aWNsZXMvbG9va3VwIiAiSFRUUCA6ODA4MCIKICAgICAgICBwdWxzZWZlZWQuZmVlZC5mZWVkRmFsbGJhY2sgLT4gcHVsc2VmZWVkLnZhbGtleSAiWlJFVlJBTkdFIHRyZW5kaW5nOmFydGljbGVzIC8gYXJ0aWNsZXM6ZnJlc2giICJSRVNQIDo2Mzc5IgogICAgICAgIHB1bHNlZmVlZC5rYWZrYSAtPiBwdWxzZWZlZWQuZmVlZC5mZWVkV29ya2VyICJDb25zdW1lIChmZWVkLWNhY2hlLWludmFsaWRhdG9yKSIgIkthZmthIDo5MDkyIgogICAgICAgIHB1bHNlZmVlZC5mZWVkLmZlZWRXb3JrZXIgLT4gcHVsc2VmZWVkLnZhbGtleSAi0JjQvdCy0LDQu9C40LTQsNGG0LjRjyBmZWVkOnt1aWR9Oiog0Lgg0LfQsNC/0LjRgdGMIGFydGljbGVzOmZyZXNoIiAiUkVTUCA6NjM3OSIKCiAgICAgICAgIyAtLS0gUmVjU3lzU2VydmljZSBpbnRlcm5hbHMgLS0tCiAgICAgICAgcHVsc2VmZWVkLnJlY3N5cy5yZWNBcGkgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNIeWJyaWQgItCT0LjQsdGA0LjQtNC90L7QtSDRgNCw0L3QttC40YDQvtCy0LDQvdC40LUiCiAgICAgICAgcHVsc2VmZWVkLnJlY3N5cy5yZWNBcGkgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNIZXVyICJQb3B1bGFyIC8gU2FtZS1DYXRlZ29yeSIKICAgICAgICBwdWxzZWZlZWQucmVjc3lzLnJlY0FwaSAtPiBwdWxzZWZlZWQudmFsa2V5ICLQodCy0LXQttCw0Y8g0LjRgdGC0L7RgNC40Y8gdXNlcjp7dWlkfTpyZWNlbnQiICJSRVNQIDo2Mzc5IgogICAgICAgIHB1bHNlZmVlZC5yZWNzeXMucmVjSHlicmlkIC0+IHB1bHNlZmVlZC5yZWNzeXMucmVjQ29udGVudCAi0JLQtdGBIDAuNjUiCiAgICAgICAgcHVsc2VmZWVkLnJlY3N5cy5yZWNIeWJyaWQgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNDZiAi0JLQtdGBIDAuMjAiCiAgICAgICAgcHVsc2VmZWVkLnJlY3N5cy5yZWNIeWJyaWQgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNTdmQgItCS0LXRgSAwLjA1IgogICAgICAgIHB1bHNlZmVlZC5yZWNzeXMucmVjSHlicmlkIC0+IHB1bHNlZmVlZC5yZWNzeXMucmVjSGV1ciAiUG9wRnJlc2ggMC4xMCIKICAgICAgICBwdWxzZWZlZWQua2Fma2EgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNLYWZrYSAiQ29uc3VtZSAocmVjc3lzLW9ubGluZS11cGRhdGVyKSIgIkthZmthIDo5MDkyIgogICAgICAgIHB1bHNlZmVlZC5yZWNzeXMucmVjS2Fma2EgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNDb250ZW50ICLQmNC90LrRgNC10LzQtdC90YLQsNC70YzQvdCw0Y8gVEYtSURGINC40L3QtNC10LrRgdCw0YbQuNGPIgogICAgICAgIHB1bHNlZmVlZC5yZWNzeXMucmVjS2Fma2EgLT4gcHVsc2VmZWVkLnJlY3N5cy5yZWNIZXVyICLQntC90LvQsNC50L0t0L/QvtC/0YPQu9GP0YDQvdC+0YHRgtGMINC4IENUUiIKCiAgICAgICAgIyAtLS0gRGF0YSBFeHBvcnRlcnMgJiBPYnNlcnZhYmlsaXR5IC0tLQogICAgICAgIHB1bHNlZmVlZC5leHBvcnRlcnMgLT4gcHVsc2VmZWVkLmthZmthICLQodCx0L7RgCDQvtGE0YTRgdC10YLQvtCyINC4IGNvbnN1bWVyIGxhZyIgIkthZmthIDo5MDkyIgogICAgICAgIHB1bHNlZmVlZC5leHBvcnRlcnMgLT4gcHVsc2VmZWVkLnZhbGtleSAi0KHQsdC+0YAg0YHRgtCw0YLQuNGB0YLQuNC60Lgg0LrRjdGI0LAiICJSRVNQIDo2Mzc5IgoKICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheSAtPiBvYnMub3RlbCAiT1RMUCDRgtGA0LXQudGB0YsiICJnUlBDIDo0MzE3IgogICAgICAgIHB1bHNlZmVlZC5hcnRpY2xlIC0+IG9icy5vdGVsICJPVExQINGC0YDQtdC50YHRiyIgImdSUEMgOjQzMTciCiAgICAgICAgcHVsc2VmZWVkLnVzZXJzIC0+IG9icy5vdGVsICJPVExQINGC0YDQtdC50YHRiyIgImdSUEMgOjQzMTciCiAgICAgICAgcHVsc2VmZWVkLmludGVyYWN0aW9uIC0+IG9icy5vdGVsICJPVExQINGC0YDQtdC50YHRiyIgImdSUEMgOjQzMTciCiAgICAgICAgcHVsc2VmZWVkLmZlZWQgLT4gb2JzLm90ZWwgIk9UTFAg0YLRgNC10LnRgdGLIiAiZ1JQQyA6NDMxNyIKICAgICAgICBwdWxzZWZlZWQucmVjc3lzIC0+IG9icy5vdGVsICJPVExQINGC0YDQtdC50YHRiyIgImdSUEMgOjQzMTciCiAgICAgICAgb2JzLm90ZWwgLT4gb2JzLnRlbXBvICLQrdC60YHQv9C+0YDRgiDQsdCw0YLRh9C10Lkg0YHQv9Cw0L3QvtCyIiAiT1RMUCA6NDMxNyIKCiAgICAgICAgb2JzLnByb21ldGhldXMgLT4gcHVsc2VmZWVkLmluZ3Jlc3MgIlNjcmFwZSBFbnZveSBzdGF0cyIgIkhUVFAgOjE1MDIwIgogICAgICAgIG9icy5wcm9tZXRoZXVzIC0+IHB1bHNlZmVlZC5nYXRld2F5ICJTY3JhcGUgbWVyZ2VkIG1ldHJpY3MiICJIVFRQIDoxNTAyMCIKICAgICAgICBvYnMucHJvbWV0aGV1cyAtPiBwdWxzZWZlZWQuYXJ0aWNsZSAiU2NyYXBlIG1lcmdlZCBtZXRyaWNzIiAiSFRUUCA6MTUwMjAiCiAgICAgICAgb2JzLnByb21ldGhldXMgLT4gcHVsc2VmZWVkLnVzZXJzICJTY3JhcGUgbWVyZ2VkIG1ldHJpY3MiICJIVFRQIDoxNTAyMCIKICAgICAgICBvYnMucHJvbWV0aGV1cyAtPiBwdWxzZWZlZWQuaW50ZXJhY3Rpb24gIlNjcmFwZSBtZXJnZWQgbWV0cmljcyIgIkhUVFAgOjE1MDIwIgogICAgICAgIG9icy5wcm9tZXRoZXVzIC0+IHB1bHNlZmVlZC5mZWVkICJTY3JhcGUgbWVyZ2VkIG1ldHJpY3MiICJIVFRQIDoxNTAyMCIKICAgICAgICBvYnMucHJvbWV0aGV1cyAtPiBwdWxzZWZlZWQucmVjc3lzICJTY3JhcGUgbWVyZ2VkIG1ldHJpY3MiICJIVFRQIDoxNTAyMCIKICAgICAgICBvYnMucHJvbWV0aGV1cyAtPiBwdWxzZWZlZWQuZXhwb3J0ZXJzICJTY3JhcGUgS2Fma2EgJiBWYWxrZXkgbWV0cmljcyIgIkhUVFAgOjkzMDggLyA6OTEyMSIKCiAgICAgICAgb2JzLmdyYWZhbmEgLT4gb2JzLnByb21ldGhldXMgIlByb21RTCDQtNCw0YjQsdC+0YDQtNGLIiAiSFRUUCA6OTA5MCIKICAgICAgICBvYnMuZ3JhZmFuYSAtPiBvYnMubG9raSAiTG9nUUwgKyBUcmFjZUlkIGxpbmtzIiAiSFRUUCA6MzEwMCIKICAgICAgICBvYnMuZ3JhZmFuYSAtPiBvYnMudGVtcG8gIlRyYWNlIGRyaWxsLWRvd24iICJIVFRQIDozMjAwIgoKICAgICAgICAjIC0tLSBDNCBMNjogRGVwbG95bWVudCBFbnZpcm9ubWVudCAoS3ViZXJuZXRlcyBNdWx0aS1Ob2RlKSAtLS0KICAgICAgICBkZXBsb3ltZW50RW52aXJvbm1lbnQgIkt1YmVybmV0ZXMgKGtpbmQpIiB7CiAgICAgICAgICAgIGs4c0NsdXN0ZXIgPSBkZXBsb3ltZW50Tm9kZSAibWFjT1MgSG9zdCAoQXBwbGUgU2lsaWNvbikg4oCUIGtpbmQgQ2x1c3RlciAoQ2lsaXVtIDEuMjAgZUJQRiBDTkkpIiAiMyDRg9C30LvQsDogY29udHJvbC1wbGFuZSArIHdvcmtlciArIHdvcmtlcjIgwrcgY25pLmV4Y2x1c2l2ZT1mYWxzZSDCtyBzb2NrZXRMQi5ob3N0TmFtZXNwYWNlT25seT10cnVlIiAiS3ViZXJuZXRlcyB2MS4zNyArIE9yYlN0YWNrIiB7CiAgICAgICAgICAgICAgICBuc0lzdGlvID0gZGVwbG95bWVudE5vZGUgIk5hbWVzcGFjZTogaXN0aW8tc3lzdGVtIiAiSXN0aW8gMS4zMiBDb250cm9sIFBsYW5lIChpc3Rpb2QpICsgRWRnZSBJbmdyZXNzIiAiSXN0aW8gTWVzaCIgewogICAgICAgICAgICAgICAgICAgIGs4c0luZ3Jlc3MgPSBpbmZyYXN0cnVjdHVyZU5vZGUgIklzdGlvIEluZ3Jlc3NHYXRld2F5IiAiRW52b3kgUHJveHkgRWRnZSAoOjgwIC0+IE5vZGVQb3J0IDozMDA4MCksINCx0LDQu9Cw0L3RgdC40YDQvtCy0LrQsCDRgtGA0LDRhNC40LrQsCDQsiDQutC70LDRgdGC0LXRgCIgIkVudm95IC8gSXN0aW8gMS4zMiIgIkdhdGV3YXkiCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBuc0FwcCA9IGRlcGxveW1lbnROb2RlICJOYW1lc3BhY2U6IHB1bHNlZmVlZCAoaXN0aW8taW5qZWN0aW9uPWVuYWJsZWQpIiAiMTIg0L/QvtC00L7QsiAoNiDRgdC10YDQstC40YHQvtCyIMOXIDIg0YDQtdC/0LvQuNC60LgpLCBFbnZveSBzaWRlY2FyINCyINC60LDQttC00L7QvCDQv9C+0LTQtSwgbVRMUyBQRVJNSVNTSVZFIiAiQXBwIFRpZXIiIHsKICAgICAgICAgICAgICAgICAgICBrOHNHYXRld2F5ID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJHYXRld2F5U2VydmljZSAow5cyKSIgIllBUlAgTDcgUHJveHksIFZhbGtleSBSYXRlIExpbWl0ZXIgKEhUVFAgNDI5KSwgVW5pZmllZCBTd2FnZ2VyICgvc3dhZ2dlciksIFVJICgvcmVhZGVyLCAvKSIgIkMjIC5ORVQgOCIgIkdhdGV3YXkiCiAgICAgICAgICAgICAgICAgICAgazhzQ29yZSA9IGluZnJhc3RydWN0dXJlTm9kZSAiQ29yZSBNaWNyb3NlcnZpY2VzICjDlzIgZWFjaCkiICJBcnRpY2xlU2VydmljZSDCtyBVc2VyU2VydmljZSDCtyBJbnRlcmFjdGlvblNlcnZpY2UgwrcgRmVlZFNlcnZpY2UiICJDIyAuTkVUIDggKDggcG9kcykiICJDb250YWluZXIiCiAgICAgICAgICAgICAgICAgICAgazhzUmVjc3lzID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJSZWNTeXNTZXJ2aWNlICjDlzIpIiAiVEYtSURGIMK3IEl0ZW0tQ0YgwrcgU1ZEIMK3IEh5YnJpZCArIERpdmVyc2l0eSDCtyBJc3RpbyBDQiBPdXRsaWVyIERldGVjdGlvbiIgIlB5dGhvbiAzLjEyIEZhc3RBUEkiICJDb250YWluZXIiCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBuc0RhdGEgPSBkZXBsb3ltZW50Tm9kZSAiTmFtZXNwYWNlOiBkYXRhIChDaWxpdW1OZXR3b3JrUG9saWN5OiBkYXRhLXRpZXItaXNvbGF0aW9uKSIgImVCUEYgTDMvTDQg0LjQt9C+0LvRj9GG0LjRjzog0LTQvtGB0YLRg9C/INGC0L7Qu9GM0LrQviDQuNC3IHB1bHNlZmVlZCAvIG9ic2VydmFiaWxpdHkgLyBkYXRhIiAiU3RhdGVmdWwgVGllciIgewogICAgICAgICAgICAgICAgICAgIGs4c1ZhbGtleSA9IGluZnJhc3RydWN0dXJlTm9kZSAiVmFsa2V5IDgiICJDYWNoZSwgUmF0ZSBMaW1pdCwgcmVjZW50L3RyZW5kaW5nIGZhbGxiYWNrICg6NjM3OSkiICJEZXBsb3ltZW50IiAiRGF0YWJhc2UiCiAgICAgICAgICAgICAgICAgICAgazhzUGcgPSBpbmZyYXN0cnVjdHVyZU5vZGUgIlBvc3RncmVTUUwgMTYiICJPTFRQOiDRgtCw0LHQu9C40YbRiyBhcnRpY2xlcyDQuCB1c2VycyAoOjU0MzIpIiAiU3RhdGVmdWxTZXQiICJEYXRhYmFzZSIKICAgICAgICAgICAgICAgICAgICBrOHNNb25nbyA9IGluZnJhc3RydWN0dXJlTm9kZSAiTW9uZ29EQiA3IiAiQ29sZCBBcmNoaXZlOiBpbnRlcmFjdGlvbnNfY29sZCwgYXJ0aWNsZXNfY29sZCAoOjI3MDE3KSIgIlN0YXRlZnVsU2V0IiAiRGF0YWJhc2UiCiAgICAgICAgICAgICAgICAgICAgazhzS2Fma2EgPSBpbmZyYXN0cnVjdHVyZU5vZGUgIkFwYWNoZSBLYWZrYSAzLjggKEtSYWZ0KSIgImFydGljbGVzLnB1Ymxpc2hlZCAoM3ApLCB1c2VyLmludGVyYWN0aW9ucyAoM3ApICg6OTA5MikiICJTdGF0ZWZ1bFNldCIgIlF1ZXVlIgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgbnNPYnMgPSBkZXBsb3ltZW50Tm9kZSAiTmFtZXNwYWNlOiBvYnNlcnZhYmlsaXR5ICYga3ViZS1zeXN0ZW0iICJQTEcgLyBMR1RNIFN0YWNrICsgZUJQRiBOZXR3b3JrIFZpc2liaWxpdHkiICJPYnNlcnZhYmlsaXR5IFRpZXIiIHsKICAgICAgICAgICAgICAgICAgICBrOHNPdGVsID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJPVGVsIENvbGxlY3RvciAtPiBUZW1wbyAmIExva2kiICJPVExQINGC0YDQtdC50YHRiyAoOjQzMTcpICsgUHJvbXRhaWwgSlNPTi3Qu9C+0LPQuCDRgSBUcmFjZUlkIiAiVHJhY2luZyAmIExvZ3MiICJPYnNlcnZhYmlsaXR5IgogICAgICAgICAgICAgICAgICAgIGs4c1Byb20gPSBpbmZyYXN0cnVjdHVyZU5vZGUgIlByb21ldGhldXMgKyBBbGVydG1hbmFnZXIiICJTY3JhcGUgRW52b3kgOjE1MDIwICsga2Fma2EvdmFsa2V5IGV4cG9ydGVycywgNSDQsNC70LXRgNGC0L7QsiAoOjkwOTAgLyA6OTA5MykiICJNb25pdG9yaW5nIiAiT2JzZXJ2YWJpbGl0eSIKICAgICAgICAgICAgICAgICAgICBrOHNHcmFmYW5hID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJHcmFmYW5hICsgQ2lsaXVtIEh1YmJsZSBVSSIgItCU0LDRiNCx0L7RgNC0IHB1bHNlZmVlZC1vdmVydmlldyAoOjMwMDApINC4INC60LDRgNGC0LAgZUJQRi3Qv9C+0YLQvtC60L7QsiAoOjEyMDAwKSIgIlZpc3VhbGl6YXRpb24iICJPYnNlcnZhYmlsaXR5IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zSXN0aW8uazhzSW5ncmVzcyAtPiBrOHNDbHVzdGVyLm5zQXBwLms4c0dhdGV3YXkgIkhUVFAgOjgwODAgKDIg0YDQtdC/0LvQuNC60LgpIiAiSXN0aW8gVmlydHVhbFNlcnZpY2UiCiAgICAgICAgICAgIGs4c0NsdXN0ZXIubnNBcHAuazhzR2F0ZXdheSAtPiBrOHNDbHVzdGVyLm5zQXBwLms4c0NvcmUgIkw3IFVSTCBSb3V0aW5nIiAiSXN0aW8gbVRMUyIKICAgICAgICAgICAgazhzQ2x1c3Rlci5uc0FwcC5rOHNHYXRld2F5IC0+IGs4c0NsdXN0ZXIubnNEYXRhLms4c1ZhbGtleSAiUmF0ZSBMaW1pdCBJTkNSL0VYUElSRSIgIlJFU1AgOjYzNzkiCiAgICAgICAgICAgIGs4c0NsdXN0ZXIubnNBcHAuazhzQ29yZSAtPiBrOHNDbHVzdGVyLm5zQXBwLms4c1JlY3N5cyAiR0VUIC9yZWNvbW1lbmQsIC9zaW1pbGFyIiAiSXN0aW8gQ0IgKyBSZXRyeSIKICAgICAgICAgICAgazhzQ2x1c3Rlci5uc0FwcC5rOHNDb3JlIC0+IGs4c0NsdXN0ZXIubnNEYXRhLms4c1BnICJTUUwgQ1JVRCAoYXJ0aWNsZXMsIHVzZXJzKSIgIlRDUCA6NTQzMiIKICAgICAgICAgICAgazhzQ2x1c3Rlci5uc0FwcC5rOHNDb3JlIC0+IGs4c0NsdXN0ZXIubnNEYXRhLms4c01vbmdvICJDb2xkIEFyY2hpdmUgJiBSZWFjdGlvbnMiICJUQ1AgOjI3MDE3IgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zQXBwLms4c0NvcmUgLT4gazhzQ2x1c3Rlci5uc0RhdGEuazhzVmFsa2V5ICJDYWNoZSAmIEZhbGxiYWNrIFpTRVQiICJSRVNQIDo2Mzc5IgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zQXBwLms4c0NvcmUgLT4gazhzQ2x1c3Rlci5uc0RhdGEuazhzS2Fma2EgIlByb2R1Y2UgLyBDb25zdW1lIEVEQSIgIkthZmthIDo5MDkyIgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zQXBwLms4c1JlY3N5cyAtPiBrOHNDbHVzdGVyLm5zRGF0YS5rOHNLYWZrYSAiT25saW5lIFRGLUlERiAmIENUUiIgIkthZmthIDo5MDkyIgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zQXBwLms4c1JlY3N5cyAtPiBrOHNDbHVzdGVyLm5zRGF0YS5rOHNWYWxrZXkgIlJlY2VudCBoaXN0b3J5IiAiUkVTUCA6NjM3OSIKICAgICAgICAgICAgazhzQ2x1c3Rlci5uc09icy5rOHNQcm9tIC0+IGs4c0NsdXN0ZXIubnNBcHAuazhzQ29yZSAiU2NyYXBlIDoxNTAyMCIgIlByb21ldGhldXMiCiAgICAgICAgICAgIGs4c0NsdXN0ZXIubnNPYnMuazhzUHJvbSAtPiBrOHNDbHVzdGVyLm5zQXBwLms4c1JlY3N5cyAiU2NyYXBlIE1MIDoxNTAyMCIgIlByb21ldGhldXMiCiAgICAgICAgICAgIGs4c0NsdXN0ZXIubnNPYnMuazhzUHJvbSAtPiBrOHNDbHVzdGVyLm5zRGF0YS5rOHNLYWZrYSAia2Fma2EvdmFsa2V5IGV4cG9ydGVycyIgIkhUVFAgOjkzMDgvOjkxMjEiCiAgICAgICAgICAgIGs4c0NsdXN0ZXIubnNBcHAuazhzQ29yZSAtPiBrOHNDbHVzdGVyLm5zT2JzLms4c090ZWwgIk9UTFAgc3BhbnMgJiBKU09OIGxvZ3MiICJnUlBDIDo0MzE3IgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zQXBwLms4c1JlY3N5cyAtPiBrOHNDbHVzdGVyLm5zT2JzLms4c090ZWwgIk9UTFAgc3BhbnMgJiBKU09OIGxvZ3MiICJnUlBDIDo0MzE3IgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zT2JzLms4c0dyYWZhbmEgLT4gazhzQ2x1c3Rlci5uc09icy5rOHNQcm9tICJQcm9tUUwiICJIVFRQIDo5MDkwIgogICAgICAgICAgICBrOHNDbHVzdGVyLm5zT2JzLms4c0dyYWZhbmEgLT4gazhzQ2x1c3Rlci5uc09icy5rOHNPdGVsICJUZW1wbyAmIExva2kiICJIVFRQIDozMjAwLzozMTAwIgogICAgICAgIH0KCiAgICAgICAgIyAtLS0gQzQgTDc6IE5ldHdvcmsgJiBUcmFmZmljIENvbnRyb2wgVG9wb2xvZ3kgLS0tCiAgICAgICAgZGVwbG95bWVudEVudmlyb25tZW50ICJOZXR3b3JrICYgVHJhZmZpYyIgewogICAgICAgICAgICB6RWRnZSA9IGRlcGxveW1lbnROb2RlICIxLiBQcm9kIEVkZ2UgTGF5ZXIgKFJlZmVyZW5jZSBIQSkiICJLZWVwYWxpdmVkIFZSUlAgVklQICgxOTIuMTY4Ljk3LjI1MCkgKyBIQVByb3h5IEw3IGxlYXN0Y29ubiArIEREb1Mgc3RpY2stdGFibGUiICJFZGdlIEhBIiB7CiAgICAgICAgICAgICAgICBuZXRDbGllbnRzID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICLQktC90LXRiNC90LjQtSDQutC70LjQtdC90YLRiyIgItCf0L7RgNGC0LDQuyDRh9C40YLQsNGC0LXQu9GPICgvcmVhZGVyKSwg0JDQtNC80LjQvdGB0LrQsNGPINC/0LDQvdC10LvRjCAoLyksIFN3YWdnZXIgKC9zd2FnZ2VyKSwgTG9jdXN0IiAiQnJvd3NlciAvIEhUVFAgQ2xpZW50IiAiRXh0ZXJuYWwiCiAgICAgICAgICAgICAgICBuZXRIYXByb3h5ID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJIQVByb3h5ICsgS2VlcGFsaXZlZCIgIkFjdGl2ZS9CYWNrdXAgVlJSUCBWSVAsIEw3IGhlYWx0aC1jaGVjayA6MzE1MjEvaGVhbHRoei9yZWFkeSwgRERvUyBwcm90ZWN0aW9uIiAiSEFQcm94eSAvIFZSUlAiICJHYXRld2F5IgogICAgICAgICAgICB9CgogICAgICAgICAgICB6SW5ncmVzcyA9IGRlcGxveW1lbnROb2RlICIyLiBJbmdyZXNzICYgUmF0ZS1MaW1pdCBQZXJpbWV0ZXIiICLQotC+0YfQutCwINCy0YXQvtC00LAg0LrQu9Cw0YHRgtC10YDQsCDQuCDQt9Cw0YnQuNGC0LAg0L7RgiDQstGB0L/Qu9C10YHQutC+0LIg0YLRgNCw0YTQuNC60LAiICJpc3Rpby1zeXN0ZW0gLT4gcHVsc2VmZWVkIiB7CiAgICAgICAgICAgICAgICBuZXRJbmdyZXNzID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJJc3RpbyBJbmdyZXNzR2F0ZXdheSIgIkVudm95IEVkZ2UgTDcgKDo4MCAtPiBOb2RlUG9ydCA6MzAwODApLCDQsdCw0LvQsNC90YHQuNGA0L7QstC60LAg0L3QsCDRgNC10L/Qu9C40LrQuCBHYXRld2F5IiAiRW52b3kgUHJveHkiICJHYXRld2F5IgogICAgICAgICAgICAgICAgbmV0R2F0ZXdheSA9IGluZnJhc3RydWN0dXJlTm9kZSAiR2F0ZXdheVNlcnZpY2UgKFlBUlAgKyBMaW1pdGVyKSIgIkw3INC80LDRgNGI0YDRg9GC0LjQt9Cw0YbQuNGPIFVSTCDQv9C+IDUg0YHQtdGA0LLQuNGB0LDQvCArIFZhbGtleSBGaXhlZC1XaW5kb3cgKDEyMC8xMHMsIHN0cmljdCA1LzEwcyAtPiBIVFRQIDQyOSkiICJDIyAuTkVUIDggLyBZQVJQIiAiR2F0ZXdheSIKICAgICAgICAgICAgfQoKICAgICAgICAgICAgek1lc2ggPSBkZXBsb3ltZW50Tm9kZSAiMy4gSXN0aW8gU2VydmljZSBNZXNoIChtVExTIFBFUk1JU1NJVkUpIiAi0J/RgNC+0LfRgNCw0YfQvdGL0LUgRW52b3kgU2lkZWNhcnMg0LIgbmFtZXNwYWNlIHB1bHNlZmVlZDog0YjQuNGE0YDQvtCy0LDQvdC40LUsINGA0LXRgtGA0LDQuCwg0YLQsNC50LzQsNGD0YLRiyDQuCBDaXJjdWl0IEJyZWFrZXIiICJFbnZveSBTaWRlY2FycyIgewogICAgICAgICAgICAgICAgbmV0Q29yZU1lc2ggPSBpbmZyYXN0cnVjdHVyZU5vZGUgIkNvcmUgQVBJIE1lc2ggKMOXMiBwb2RzKSIgIkZlZWRTZXJ2aWNlIMK3IEFydGljbGVTZXJ2aWNlIMK3IFVzZXJTZXJ2aWNlIMK3IEludGVyYWN0aW9uU2VydmljZSAoUmV0cmllcyAyw5csIFRpbWVvdXRzIDLigJMxNXMpIiAiSXN0aW8gVmlydHVhbFNlcnZpY2UiICJDb250YWluZXIiCiAgICAgICAgICAgICAgICBuZXRSZWNzeXNNZXNoID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJSZWNTeXMgTUwgTWVzaCAow5cyIHBvZHMpIiAiRGVzdGluYXRpb25SdWxlIE91dGxpZXIgRGV0ZWN0aW9uOiBjb25zZWN1dGl2ZTV4eEVycm9ycz0yIC0+IGVqZWN0IDMwcyAoZmFsbGJhY2sg0LIgRmVlZFNlcnZpY2UpIiAiSXN0aW8gQ2lyY3VpdCBCcmVha2VyIiAiQ29udGFpbmVyIgogICAgICAgICAgICB9CgogICAgICAgICAgICB6RGF0YSA9IGRlcGxveW1lbnROb2RlICI0LiBDaWxpdW0gZUJQRiBaZXJvLVRydXN0IERhdGEgUGxhbmUiICJOYW1lc3BhY2UgZGF0YTog0YHQtdGC0LXQstCw0Y8g0LjQt9C+0LvRj9GG0LjRjyDQvdCwINGD0YDQvtCy0L3QtSDRj9C00YDQsCBMaW51eCAoZUJQRikiICJDaWxpdW1OZXR3b3JrUG9saWN5IiB7CiAgICAgICAgICAgICAgICBuZXRDaWxpdW1HYXRlID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJDaWxpdW0gZUJQRiBQb2xpY3kgR2F0ZSIgImRhdGEtdGllci1pc29sYXRpb24gKFZBTElEKTogYWxsb3cgT05MWSBmcm9tIHB1bHNlZmVlZCAvIG9ic2VydmFiaWxpdHkgLyBkYXRhOyBkZW55IGFsbCBlbHNlIiAiZUJQRiBMMy9MNCBGaXJld2FsbCIgIlBvbGljeSIKICAgICAgICAgICAgICAgIG5ldFBnID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJQb3N0Z3JlU1FMIDE2IiAiVENQIDo1NDMyIChhcnRpY2xlcywgdXNlcnMpIiAiUkRCTVMiICJEYXRhYmFzZSIKICAgICAgICAgICAgICAgIG5ldFZhbGtleSA9IGluZnJhc3RydWN0dXJlTm9kZSAiVmFsa2V5IDgiICJSRVNQIDo2Mzc5IChjYWNoZSwgcmF0ZSBsaW1pdCwgZmFsbGJhY2spIiAiSW4tTWVtb3J5IiAiRGF0YWJhc2UiCiAgICAgICAgICAgICAgICBuZXRLYWZrYSA9IGluZnJhc3RydWN0dXJlTm9kZSAiQXBhY2hlIEthZmthIDMuOCIgIlRDUCA6OTA5MiAoYXJ0aWNsZXMucHVibGlzaGVkLCB1c2VyLmludGVyYWN0aW9ucykiICJFREEgQnJva2VyIiAiUXVldWUiCiAgICAgICAgICAgICAgICBuZXRNb25nbyA9IGluZnJhc3RydWN0dXJlTm9kZSAiTW9uZ29EQiA3IiAiVENQIDoyNzAxNyAoaW50ZXJhY3Rpb25zX2NvbGQsIGFydGljbGVzX2NvbGQpIiAiTm9TUUwgQ29sZCIgIkRhdGFiYXNlIgogICAgICAgICAgICB9CgogICAgICAgICAgICB6T2JzID0gZGVwbG95bWVudE5vZGUgIjUuIFRlbGVtZXRyeSAmIE5ldHdvcmsgQXVkaXQiICLQodC60LLQvtC30L3QsNGPINC90LDQsdC70Y7QtNCw0LXQvNC+0YHRgtGMINGC0YDQsNGE0LjQutCwLCDQsNC70LXRgNGC0Ysg0LggZUJQRi3QsNGD0LTQuNGCIiAib2JzZXJ2YWJpbGl0eSIgewogICAgICAgICAgICAgICAgbmV0T2JzID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICJQTEcvTEdUTSArIEFsZXJ0bWFuYWdlciArIEh1YmJsZSIgIkVudm95IHN0YXRzIDoxNTAyMCDCtyBPVExQIDo0MzE3IMK3IEh1YmJsZSBlQlBGIDoxMjAwMCDCtyBBbGVydHM6IENCIC8gNDI5IC8gTGFnIC8gRmFsbGJhY2siICJQcm9tZXRoZXVzIC8gR3JhZmFuYSAvIEh1YmJsZSIgIk9ic2VydmFiaWxpdHkiCiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIHpFZGdlLm5ldENsaWVudHMgLT4gekVkZ2UubmV0SGFwcm94eSAiSFRUUFMgLyBIVFRQIDo4MCIgIlRMUyAvIEw3IgogICAgICAgICAgICB6RWRnZS5uZXRIYXByb3h5IC0+IHpJbmdyZXNzLm5ldEluZ3Jlc3MgIk5vZGVQb3J0IDozMDA4MCIgIkw3IGxlYXN0Y29ubiIKICAgICAgICAgICAgekluZ3Jlc3MubmV0SW5ncmVzcyAtPiB6SW5ncmVzcy5uZXRHYXRld2F5ICJIVFRQIDo4MDgwIiAiRW52b3kgLT4gWUFSUCIKICAgICAgICAgICAgekluZ3Jlc3MubmV0R2F0ZXdheSAtPiB6TWVzaC5uZXRDb3JlTWVzaCAiTDcgVVJMIFJvdXRpbmcgKC9hcGkvdjEvKikiICJJc3RpbyBtVExTIgogICAgICAgICAgICB6SW5ncmVzcy5uZXRHYXRld2F5IC0+IHpEYXRhLm5ldENpbGl1bUdhdGUgIlJhdGUtTGltaXQg0LrQstC+0YLRiyAoUkVTUCA6NjM3OSkiICJlQlBGIGFsbG93IgogICAgICAgICAgICB6TWVzaC5uZXRDb3JlTWVzaCAtPiB6TWVzaC5uZXRSZWNzeXNNZXNoICJHRVQgL3JlY29tbWVuZCwgL3NpbWlsYXIiICJJc3RpbyBDQiArIDLDlyBSZXRyeSIKICAgICAgICAgICAgek1lc2gubmV0Q29yZU1lc2ggLT4gekRhdGEubmV0Q2lsaXVtR2F0ZSAiU1FMIC8gQ2FjaGUgLyBLYWZrYSAvIE1vbmdvIiAiZUJQRiBhbGxvdyIKICAgICAgICAgICAgek1lc2gubmV0UmVjc3lzTWVzaCAtPiB6RGF0YS5uZXRDaWxpdW1HYXRlICJSZWNlbnQgOjYzNzkgJiBLYWZrYSA6OTA5MiIgImVCUEYgYWxsb3ciCiAgICAgICAgICAgIHpEYXRhLm5ldENpbGl1bUdhdGUgLT4gekRhdGEubmV0UGcgIlRDUCA6NTQzMiIgIkFsbG93ZWQiCiAgICAgICAgICAgIHpEYXRhLm5ldENpbGl1bUdhdGUgLT4gekRhdGEubmV0VmFsa2V5ICJSRVNQIDo2Mzc5IiAiQWxsb3dlZCIKICAgICAgICAgICAgekRhdGEubmV0Q2lsaXVtR2F0ZSAtPiB6RGF0YS5uZXRLYWZrYSAiVENQIDo5MDkyIiAiQWxsb3dlZCIKICAgICAgICAgICAgekRhdGEubmV0Q2lsaXVtR2F0ZSAtPiB6RGF0YS5uZXRNb25nbyAiVENQIDoyNzAxNyIgIkFsbG93ZWQiCiAgICAgICAgICAgIHpNZXNoLm5ldENvcmVNZXNoIC0+IHpPYnMubmV0T2JzICJNZXRyaWNzIDoxNTAyMCDCtyBPVExQIDo0MzE3IiAiVGVsZW1ldHJ5IgogICAgICAgICAgICB6TWVzaC5uZXRSZWNzeXNNZXNoIC0+IHpPYnMubmV0T2JzICJNTCAmIENCIE1ldHJpY3MgOjE1MDIwIiAiVGVsZW1ldHJ5IgogICAgICAgIH0KICAgIH0KCiAgICB2aWV3cyB7CiAgICAgICAgc3lzdGVtTGFuZHNjYXBlICJsMC1sYW5kc2NhcGUiICJTeXN0ZW0gTGFuZHNjYXBlOiBQdWxzZUZlZWQsINC00LDRgtCw0YHQtdGCIE1JTkQg0Lgg0YHRgtC10LogT2JzZXJ2YWJpbGl0eSIgewogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgYXV0b0xheW91dCB0YiAzMjAgMjQwCiAgICAgICAgfQoKICAgICAgICBzeXN0ZW1Db250ZXh0IHB1bHNlZmVlZCAibDEtY29udGV4dCIgIkM0IExldmVsIDEg4oCUIFN5c3RlbSBDb250ZXh0OiDQsNC60YLQvtGA0Ysg0Lgg0LLQvdC10YjQvdC40LUg0YHQstGP0LfQuCBQdWxzZUZlZWQiIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgdGIgMzIwIDI0MAogICAgICAgIH0KCiAgICAgICAgY29udGFpbmVyIHB1bHNlZmVlZCAibDItY29udGFpbmVycyIgIkM0IExldmVsIDIg4oCUIENvbnRhaW5lciBEaWFncmFtOiA2INC80LjQutGA0L7RgdC10YDQstC40YHQvtCyLCDRiNC40L3QsCBLYWZrYSDQuCDQv9C+0LvQuNCz0LvQvtGC0L3QvtC1INGF0YDQsNC90LjQu9C40YnQtSIgewogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgZXhjbHVkZSBvYnMKICAgICAgICAgICAgZXhjbHVkZSBwdWxzZWZlZWQuZXhwb3J0ZXJzCiAgICAgICAgICAgIGF1dG9MYXlvdXQgdGIgMzAwIDIyMAogICAgICAgIH0KCiAgICAgICAgY29tcG9uZW50IHB1bHNlZmVlZC5mZWVkICJsMy1jb21wb25lbnRzLWZlZWQiICJDNCBMZXZlbCAzIOKAlCBDb21wb25lbnRzOiBGZWVkU2VydmljZSAo0LrRjdGILCBJc3Rpby3QutC70LjQtdC90YLRiywgVmFsa2V5IGZhbGxiYWNrLCBLYWZrYSkiIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGV4Y2x1ZGUgInB1bHNlZmVlZC5nYXRld2F5IC0+IHB1bHNlZmVlZC52YWxrZXkiCiAgICAgICAgICAgIGV4Y2x1ZGUgInB1bHNlZmVlZC5nYXRld2F5IC0+IHB1bHNlZmVlZC5hcnRpY2xlIgogICAgICAgICAgICBleGNsdWRlICJwdWxzZWZlZWQuZ2F0ZXdheSAtPiBwdWxzZWZlZWQucmVjc3lzIgogICAgICAgICAgICBleGNsdWRlICJwdWxzZWZlZWQuYXJ0aWNsZSAtPiBwdWxzZWZlZWQudmFsa2V5IgogICAgICAgICAgICBleGNsdWRlICJwdWxzZWZlZWQuYXJ0aWNsZSAtPiBwdWxzZWZlZWQua2Fma2EiCiAgICAgICAgICAgIGV4Y2x1ZGUgInB1bHNlZmVlZC5rYWZrYSAtPiBwdWxzZWZlZWQucmVjc3lzIgogICAgICAgICAgICBleGNsdWRlICJwdWxzZWZlZWQucmVjc3lzIC0+IHB1bHNlZmVlZC52YWxrZXkiCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIgMzAwIDIyMAogICAgICAgIH0KCiAgICAgICAgY29tcG9uZW50IHB1bHNlZmVlZC5yZWNzeXMgImwzLWNvbXBvbmVudHMtcmVjc3lzIiAiQzQgTGV2ZWwgMyDigJQgQ29tcG9uZW50czogUmVjU3lzU2VydmljZSAoVEYtSURGLCBJdGVtLUNGLCBTVkQsIEh5YnJpZCwgSGV1cmlzdGljcywgS2Fma2EpIiB7CiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICBleGNsdWRlICJwdWxzZWZlZWQuZ2F0ZXdheSAtPiBwdWxzZWZlZWQudmFsa2V5IgogICAgICAgICAgICBleGNsdWRlICJwdWxzZWZlZWQuZ2F0ZXdheSAtPiBwdWxzZWZlZWQuZmVlZCIKICAgICAgICAgICAgZXhjbHVkZSAicHVsc2VmZWVkLmZlZWQgLT4gcHVsc2VmZWVkLnZhbGtleSIKICAgICAgICAgICAgZXhjbHVkZSAicHVsc2VmZWVkLmthZmthIC0+IHB1bHNlZmVlZC5mZWVkIgogICAgICAgICAgICBhdXRvTGF5b3V0IGxyIDMwMCAyMjAKICAgICAgICB9CgogICAgICAgIGNvbXBvbmVudCBwdWxzZWZlZWQuaW50ZXJhY3Rpb24gImwzLWNvbXBvbmVudHMtaW50ZXJhY3Rpb24iICJDNCBMZXZlbCAzIOKAlCBDb21wb25lbnRzOiBJbnRlcmFjdGlvblNlcnZpY2UgKEVEQSwgRXZlbnQtU291cmNpbmcg0YDQtdCw0LrRhtC40LksIE1vbmdvREIgQ29sZCkiIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGV4Y2x1ZGUgInB1bHNlZmVlZC5nYXRld2F5IC0+IHB1bHNlZmVlZC52YWxrZXkiCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIgMzAwIDIyMAogICAgICAgIH0KCiAgICAgICAgZHluYW1pYyBwdWxzZWZlZWQgImw1LWR5bmFtaWMtZmVlZCIgIkM0IExldmVsIDUg4oCUIER5bmFtaWM6INGH0YLQtdC90LjQtSDQv9C10YDRgdC+0L3QsNC70LjQt9C40YDQvtCy0LDQvdC90L7QuSDQu9C10L3RgtGLINC4INCw0YHQuNC90YXRgNC+0L3QvdGL0LkgRURBLdGG0LjQutC7INC60LvQuNC60LAiIHsKICAgICAgICAgICAgcmVhZGVyIC0+IHB1bHNlZmVlZC5pbmdyZXNzICJHRVQgL2FwaS92MS9mZWVkL1UxMDE5NyIKICAgICAgICAgICAgcHVsc2VmZWVkLmluZ3Jlc3MgLT4gcHVsc2VmZWVkLmdhdGV3YXkgIkluZ3Jlc3Mt0LHQsNC70LDQvdGB0LjRgNC+0LLQutCwIgogICAgICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheSAtPiBwdWxzZWZlZWQudmFsa2V5ICLQn9GA0L7QstC10YDQutCwIFJhdGUgTGltaXQiCiAgICAgICAgICAgIHB1bHNlZmVlZC5nYXRld2F5IC0+IHB1bHNlZmVlZC5mZWVkICLQn9GA0L7QutGB0LjRgNC+0LLQsNC90LjQtSDQvdCwIEZlZWRTZXJ2aWNlIgogICAgICAgICAgICBwdWxzZWZlZWQuZmVlZCAtPiBwdWxzZWZlZWQucmVjc3lzICJHRVQgL3JlY29tbWVuZCAoSXN0aW8gQ0IgKyBSZXRyeSkiCiAgICAgICAgICAgIHB1bHNlZmVlZC5mZWVkIC0+IHB1bHNlZmVlZC5hcnRpY2xlICJCYXRjaCBsb29rdXAg0LzQtdGC0LDQtNCw0L3QvdGL0YUiCiAgICAgICAgICAgIHB1bHNlZmVlZC5hcnRpY2xlIC0+IHB1bHNlZmVlZC5wb3N0Z3JlcyAiU0VMRUNUIGFydGljbGVzINC/0YDQuCBjYWNoZSBtaXNzIgogICAgICAgICAgICByZWFkZXIgLT4gcHVsc2VmZWVkLmluZ3Jlc3MgIlBPU1QgL2FwaS92MS9pbnRlcmFjdGlvbnMgKGNsaWNrL2xpa2UpIgogICAgICAgICAgICBwdWxzZWZlZWQuZ2F0ZXdheSAtPiBwdWxzZWZlZWQuaW50ZXJhY3Rpb24gItCf0YDQuNGR0Lwg0YHQvtCx0YvRgtC40Y8iCiAgICAgICAgICAgIHB1bHNlZmVlZC5pbnRlcmFjdGlvbiAtPiBwdWxzZWZlZWQua2Fma2EgIlByb2R1Y2UgdXNlci5pbnRlcmFjdGlvbnMiCiAgICAgICAgICAgIHB1bHNlZmVlZC5rYWZrYSAtPiBwdWxzZWZlZWQuaW50ZXJhY3Rpb24gIkNvbGQgQXJjaGl2ZSAtPiBNb25nb0RCIgogICAgICAgICAgICBwdWxzZWZlZWQua2Fma2EgLT4gcHVsc2VmZWVkLmZlZWQgItCY0L3QstCw0LvQuNC00LDRhtC40Y8g0LrRjdGI0LAg0LvQtdC90YLRiyIKICAgICAgICAgICAgcHVsc2VmZWVkLmthZmthIC0+IHB1bHNlZmVlZC5yZWNzeXMgItCe0L3Qu9Cw0LnQvS3QvtCx0L3QvtCy0LvQtdC90LjQtSDQv9GA0L7RhNC40LvRjyDQuCBDVFIiCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIgMzAwIDIyMAogICAgICAgIH0KCiAgICAgICAgZGVwbG95bWVudCAqICJLdWJlcm5ldGVzIChraW5kKSIgImw2LWRlcGxveW1lbnQiICJDNCBMZXZlbCA2IOKAlCBEZXBsb3ltZW50OiAzLdGD0LfQu9C+0LLQvtC5INC60LvQsNGB0YLQtdGAIGtpbmQgKyBDaWxpdW0gKyBJc3RpbyArIE9ic2VydmFiaWxpdHkiIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgdGIgMjgwIDIyMAogICAgICAgIH0KCiAgICAgICAgZGVwbG95bWVudCAqICJOZXR3b3JrICYgVHJhZmZpYyIgImw3LW5ldHdvcmsiICJDNCBMZXZlbCA3IOKAlCBOZXR3b3JrICYgVHJhZmZpYzogRWRnZSBIQSwgUmF0ZSBMaW1pdGVyLCBJc3RpbyBDaXJjdWl0IEJyZWFrZXIsIENpbGl1bSBlQlBGIFBvbGljeSIgewogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgYXV0b0xheW91dCB0YiAyNjAgMjIwCiAgICAgICAgfQoKICAgICAgICBzdHlsZXMgewogICAgICAgICAgICByZWxhdGlvbnNoaXAgIlJlbGF0aW9uc2hpcCIgewogICAgICAgICAgICAgICAgcm91dGluZyBPcnRob2dvbmFsCiAgICAgICAgICAgICAgICBkYXNoZWQgZmFsc2UKICAgICAgICAgICAgICAgIHRoaWNrbmVzcyAyCiAgICAgICAgICAgICAgICBjb2xvciAjMzM0MTU1CiAgICAgICAgICAgICAgICBmb250U2l6ZSAyMgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkVsZW1lbnQiIHsKICAgICAgICAgICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJQZXJzb24iIHsKICAgICAgICAgICAgICAgIHNoYXBlIFBlcnNvbgogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMDg0MjdiCiAgICAgICAgICAgICAgICBzdHJva2UgIzA1MmU1NgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlNvZnR3YXJlIFN5c3RlbSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTE2OGJkCiAgICAgICAgICAgICAgICBzdHJva2UgIzBiNDg4NAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkNvbnRhaW5lciIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjNDM4ZGQ1CiAgICAgICAgICAgICAgICBzdHJva2UgIzJlNjI5NQogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkdhdGV3YXkiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzFkNGVkOAogICAgICAgICAgICAgICAgc3Ryb2tlICMxZTNhOGEKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJDb21wb25lbnQiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzg1YmJmMAogICAgICAgICAgICAgICAgc3Ryb2tlICM1ZDgyYTgKICAgICAgICAgICAgICAgIGNvbG9yICMwZjE3MmEKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJEYXRhYmFzZSIgewogICAgICAgICAgICAgICAgc2hhcGUgQ3lsaW5kZXIKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzBmNzY2ZQogICAgICAgICAgICAgICAgc3Ryb2tlICMxMTVlNTkKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJRdWV1ZSIgewogICAgICAgICAgICAgICAgc2hhcGUgUGlwZQogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjYjQ1MzA5CiAgICAgICAgICAgICAgICBzdHJva2UgIzc4MzUwZgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlBvbGljeSIgewogICAgICAgICAgICAgICAgc2hhcGUgUm91bmRlZEJveAogICAgICAgICAgICAgICAgd2lkdGggNTQwCiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM5YTM0MTIKICAgICAgICAgICAgICAgIHN0cm9rZSAjNDMxNDA3CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiT2JzZXJ2YWJpbGl0eSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjNGY0NmU1CiAgICAgICAgICAgICAgICBzdHJva2UgIzM3MzBhMwogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkV4dGVybmFsIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM2NDc0OGIKICAgICAgICAgICAgICAgIHN0cm9rZSAjNDc1NTY5CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiR3JvdXAiIHsKICAgICAgICAgICAgICAgIGNvbG9yICMzMzQxNTUKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJEZXBsb3ltZW50IE5vZGUiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgI2Y4ZmFmYwogICAgICAgICAgICAgICAgc3Ryb2tlICM2NDc0OGIKICAgICAgICAgICAgICAgIGNvbG9yICMwZjE3MmEKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQ==",
+    "structurizr.inspection.info": "0",
+    "structurizr.inspection.ignore": "0",
+    "structurizr.inspection.warning": "0"
+  },
+  "views": {
+    "componentViews": [
+      {
+        "containerId": "27",
+        "description": "C4 Level 3 — Components: FeedService (кэш, Istio-клиенты, Valkey fallback, Kafka)",
+        "elements": [
+          {
+            "id": "7",
+            "x": 120,
+            "y": 440
+          },
+          {
+            "id": "12",
+            "x": 2680,
+            "y": 140
+          },
+          {
+            "id": "28",
+            "x": 860,
+            "y": 740
+          },
+          {
+            "id": "29",
+            "x": 860,
+            "y": 200
+          },
+          {
+            "id": "30",
+            "x": 1820,
+            "y": 580
+          },
+          {
+            "id": "31",
+            "x": 1820,
+            "y": 140
+          },
+          {
+            "id": "32",
+            "x": 1820,
+            "y": 1020
+          },
+          {
+            "id": "33",
+            "x": 1820,
+            "y": 1480
+          },
+          {
+            "id": "34",
+            "x": 2680,
+            "y": 580
+          },
+          {
+            "id": "44",
+            "x": 2680,
+            "y": 1260
+          },
+          {
+            "id": "45",
+            "x": 120,
+            "y": 1480
+          }
+        ],
+        "externalContainerBoundariesVisible": false,
+        "key": "l3-components-feed",
+        "name": "Component View: PulseFeed Platform - FeedService",
+        "order": 4,
+        "relationships": [
+          {
+            "id": "130",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1085,
+                "y": 1410
+              }
+            ],
+            "position": 65
+          },
+          {
+            "id": "132",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1620,
+                "y": 880
+              },
+              {
+                "x": 1620,
+                "y": 790
+              }
+            ],
+            "position": 28
+          },
+          {
+            "id": "133",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1495,
+                "y": 950
+              },
+              {
+                "x": 1495,
+                "y": 1220
+              }
+            ],
+            "position": 64
+          },
+          {
+            "id": "134",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1700,
+                "y": 810
+              },
+              {
+                "x": 1700,
+                "y": 350
+              }
+            ],
+            "position": 64
+          },
+          {
+            "id": "135",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1535,
+                "y": 360
+              },
+              {
+                "x": 1535,
+                "y": 680
+              }
+            ],
+            "position": 40
+          },
+          {
+            "id": "136",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1425,
+                "y": 430
+              },
+              {
+                "x": 1425,
+                "y": 1110
+              }
+            ],
+            "position": 38
+          },
+          {
+            "id": "137",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1425,
+                "y": 290
+              },
+              {
+                "x": 1425,
+                "y": 250
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "139",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "143",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "146",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2905,
+                "y": 1170
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "147",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "149",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2905,
+                "y": 1630
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "96",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 735,
+                "y": 640
+              },
+              {
+                "x": 735,
+                "y": 890
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "98",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 675,
+                "y": 540
+              },
+              {
+                "x": 675,
+                "y": 350
+              }
+            ],
+            "position": 50
+          }
+        ],
+        "dimensions": {
+          "width": 3370,
+          "height": 2260
+        }
+      },
+      {
+        "containerId": "34",
+        "description": "C4 Level 3 — Components: RecSysService (TF-IDF, Item-CF, SVD, Hybrid, Heuristics, Kafka)",
+        "elements": [
+          {
+            "id": "7",
+            "x": 120,
+            "y": 1020
+          },
+          {
+            "id": "27",
+            "x": 120,
+            "y": 620
+          },
+          {
+            "id": "35",
+            "x": 900,
+            "y": 960
+          },
+          {
+            "id": "36",
+            "x": 2560,
+            "y": 140
+          },
+          {
+            "id": "37",
+            "x": 2560,
+            "y": 980
+          },
+          {
+            "id": "38",
+            "x": 2560,
+            "y": 1400
+          },
+          {
+            "id": "39",
+            "x": 1620,
+            "y": 960
+          },
+          {
+            "id": "40",
+            "x": 2560,
+            "y": 560
+          },
+          {
+            "id": "41",
+            "x": 1620,
+            "y": 140
+          },
+          {
+            "id": "44",
+            "x": 120,
+            "y": 1460
+          },
+          {
+            "id": "45",
+            "x": 120,
+            "y": 140
+          }
+        ],
+        "externalContainerBoundariesVisible": false,
+        "key": "l3-components-recsys",
+        "name": "Component View: PulseFeed Platform - RecSysService",
+        "order": 5,
+        "relationships": [
+          {
+            "id": "101",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 760,
+                "y": 1170
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "140",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 690,
+                "y": 770
+              },
+              {
+                "x": 690,
+                "y": 1035
+              }
+            ],
+            "position": 40
+          },
+          {
+            "id": "150",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "151",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1125,
+                "y": 710
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "152",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1125,
+                "y": 1610
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "154",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2180,
+                "y": 1020
+              },
+              {
+                "x": 2180,
+                "y": 360
+              }
+            ],
+            "position": 62
+          },
+          {
+            "id": "155",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "156",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2330,
+                "y": 1190
+              },
+              {
+                "x": 2330,
+                "y": 1550
+              }
+            ],
+            "position": 54
+          },
+          {
+            "id": "157",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2255,
+                "y": 1070
+              },
+              {
+                "x": 2255,
+                "y": 785
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "158",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "160",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "161",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2410,
+                "y": 340
+              },
+              {
+                "x": 2410,
+                "y": 640
+              }
+            ],
+            "position": 48
+          }
+        ],
+        "dimensions": {
+          "width": 3250,
+          "height": 2240
+        }
+      },
+      {
+        "containerId": "21",
+        "description": "C4 Level 3 — Components: InteractionService (EDA, Event-Sourcing реакций, MongoDB Cold)",
+        "elements": [
+          {
+            "id": "7",
+            "x": 120,
+            "y": 760
+          },
+          {
+            "id": "22",
+            "x": 920,
+            "y": 140
+          },
+          {
+            "id": "23",
+            "x": 920,
+            "y": 980
+          },
+          {
+            "id": "24",
+            "x": 920,
+            "y": 560
+          },
+          {
+            "id": "25",
+            "x": 920,
+            "y": 1420
+          },
+          {
+            "id": "26",
+            "x": 1780,
+            "y": 680
+          },
+          {
+            "id": "43",
+            "x": 2680,
+            "y": 1300
+          },
+          {
+            "id": "44",
+            "x": 2680,
+            "y": 680
+          },
+          {
+            "id": "45",
+            "x": 1780,
+            "y": 140
+          }
+        ],
+        "externalContainerBoundariesVisible": false,
+        "key": "l3-components-interaction",
+        "name": "Component View: PulseFeed Platform - InteractionService",
+        "order": 6,
+        "relationships": [
+          {
+            "id": "117",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "119",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2330,
+                "y": 1110
+              },
+              {
+                "x": 2330,
+                "y": 1050
+              },
+              {
+                "x": 2905,
+                "y": 1050
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "121",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1495,
+                "y": 1190
+              },
+              {
+                "x": 1495,
+                "y": 1490
+              }
+            ],
+            "position": 68
+          },
+          {
+            "id": "123",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1600,
+                "y": 770
+              },
+              {
+                "x": 1600,
+                "y": 1420
+              }
+            ],
+            "position": 56
+          },
+          {
+            "id": "124",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1580,
+                "y": 660
+              },
+              {
+                "x": 1580,
+                "y": 350
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "125",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2520,
+                "y": 1570
+              },
+              {
+                "x": 2520,
+                "y": 1555
+              }
+            ],
+            "position": 34
+          },
+          {
+            "id": "126",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "128",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2440,
+                "y": 890
+              },
+              {
+                "x": 2440,
+                "y": 1360
+              }
+            ],
+            "position": 44
+          },
+          {
+            "id": "129",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "87",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 660,
+                "y": 810
+              },
+              {
+                "x": 660,
+                "y": 290
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "89",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 795,
+                "y": 945
+              },
+              {
+                "x": 795,
+                "y": 1130
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "91",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 735,
+                "y": 880
+              },
+              {
+                "x": 735,
+                "y": 710
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "93",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 695,
+                "y": 1015
+              },
+              {
+                "x": 695,
+                "y": 1570
+              }
+            ],
+            "position": 58
+          }
+        ],
+        "dimensions": {
+          "width": 3370,
+          "height": 2200
+        }
+      }
+    ],
+    "configuration": {
+      "styles": {
+        "elements": [
+          {
+            "background": "#85bbf0",
+            "color": "#0f172a",
+            "stroke": "#5d82a8",
+            "tag": "Component"
+          },
+          {
+            "background": "#438dd5",
+            "stroke": "#2e6295",
+            "tag": "Container"
+          },
+          {
+            "background": "#0f766e",
+            "shape": "Cylinder",
+            "stroke": "#115e59",
+            "tag": "Database"
+          },
+          {
+            "background": "#f8fafc",
+            "color": "#0f172a",
+            "stroke": "#64748b",
+            "tag": "Deployment Node"
+          },
+          {
+            "color": "#ffffff",
+            "tag": "Element"
+          },
+          {
+            "background": "#64748b",
+            "stroke": "#475569",
+            "tag": "External"
+          },
+          {
+            "background": "#1d4ed8",
+            "stroke": "#1e3a8a",
+            "tag": "Gateway"
+          },
+          {
+            "color": "#334155",
+            "tag": "Group"
+          },
+          {
+            "background": "#4f46e5",
+            "stroke": "#3730a3",
+            "tag": "Observability"
+          },
+          {
+            "background": "#08427b",
+            "shape": "Person",
+            "stroke": "#052e56",
+            "tag": "Person"
+          },
+          {
+            "background": "#9a3412",
+            "shape": "RoundedBox",
+            "stroke": "#431407",
+            "tag": "Policy",
+            "width": 540
+          },
+          {
+            "background": "#b45309",
+            "shape": "Pipe",
+            "stroke": "#78350f",
+            "tag": "Queue"
+          },
+          {
+            "background": "#1168bd",
+            "stroke": "#0b4884",
+            "tag": "Software System"
+          }
+        ],
+        "relationships": [
+          {
+            "color": "#334155",
+            "dashed": false,
+            "fontSize": 22,
+            "routing": "Orthogonal",
+            "tag": "Relationship",
+            "thickness": 2
+          }
+        ]
+      },
+      "terminology": {}
+    },
+    "containerViews": [
+      {
+        "description": "C4 Level 2 — Container Diagram: 6 микросервисов, шина Kafka и полиглотное хранилище",
+        "elements": [
+          {
+            "id": "1",
+            "x": 1000,
+            "y": 100
+          },
+          {
+            "id": "2",
+            "x": 1620,
+            "y": 100
+          },
+          {
+            "id": "3",
+            "x": 2240,
+            "y": 100
+          },
+          {
+            "id": "4",
+            "x": 160,
+            "y": 150
+          },
+          {
+            "id": "6",
+            "x": 1220,
+            "y": 760
+          },
+          {
+            "id": "7",
+            "x": 2000,
+            "y": 760
+          },
+          {
+            "id": "12",
+            "x": 860,
+            "y": 1640
+          },
+          {
+            "id": "17",
+            "x": 160,
+            "y": 1640
+          },
+          {
+            "id": "21",
+            "x": 2960,
+            "y": 1640
+          },
+          {
+            "id": "27",
+            "x": 1560,
+            "y": 1640
+          },
+          {
+            "id": "34",
+            "x": 2260,
+            "y": 1640
+          },
+          {
+            "id": "42",
+            "x": 480,
+            "y": 2660
+          },
+          {
+            "id": "43",
+            "x": 2960,
+            "y": 2660
+          },
+          {
+            "id": "44",
+            "x": 1240,
+            "y": 2660
+          },
+          {
+            "id": "45",
+            "x": 2080,
+            "y": 2660
+          }
+        ],
+        "externalSoftwareSystemBoundariesVisible": false,
+        "key": "l2-containers",
+        "name": "Container View: PulseFeed Platform",
+        "order": 3,
+        "relationships": [
+          {
+            "id": "105",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 990,
+                "y": 2395
+              },
+              {
+                "x": 810,
+                "y": 2395
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "107",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1100,
+                "y": 2235
+              },
+              {
+                "x": 1365,
+                "y": 2235
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "110",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1200,
+                "y": 2110
+              },
+              {
+                "x": 2130,
+                "y": 2110
+              }
+            ],
+            "position": 40
+          },
+          {
+            "id": "113",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 340,
+                "y": 2320
+              },
+              {
+                "x": 590,
+                "y": 2320
+              }
+            ],
+            "position": 46
+          },
+          {
+            "id": "115",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 460,
+                "y": 2165
+              },
+              {
+                "x": 1295,
+                "y": 2165
+              }
+            ],
+            "position": 36
+          },
+          {
+            "id": "118",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 3040,
+                "y": 2180
+              },
+              {
+                "x": 2420,
+                "y": 2180
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "120",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 3560,
+                "y": 1790
+              },
+              {
+                "x": 3560,
+                "y": 3140
+              },
+              {
+                "x": 1465,
+                "y": 3140
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "122",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 3210,
+                "y": 2300
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "127",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2485,
+                "y": 2435
+              },
+              {
+                "x": 3110,
+                "y": 2435
+              }
+            ],
+            "position": 66
+          },
+          {
+            "id": "131",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1720,
+                "y": 2375
+              },
+              {
+                "x": 1515,
+                "y": 2375
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "141",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "145",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "148",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2210,
+                "y": 2265
+              },
+              {
+                "x": 1870,
+                "y": 2265
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "153",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2400,
+                "y": 2505
+              },
+              {
+                "x": 1605,
+                "y": 2505
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "159",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2330,
+                "y": 2325
+              },
+              {
+                "x": 2550,
+                "y": 2325
+              }
+            ],
+            "position": 44
+          },
+          {
+            "id": "54",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1200,
+                "y": 645
+              },
+              {
+                "x": 1300,
+                "y": 645
+              }
+            ],
+            "position": 36
+          },
+          {
+            "id": "56",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1820,
+                "y": 610
+              },
+              {
+                "x": 1445,
+                "y": 610
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "62",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2440,
+                "y": 555
+              },
+              {
+                "x": 1590,
+                "y": 555
+              }
+            ],
+            "position": 24
+          },
+          {
+            "id": "64",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 385,
+                "y": 1495
+              },
+              {
+                "x": 970,
+                "y": 1495
+              }
+            ],
+            "position": 62
+          },
+          {
+            "id": "66",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 260,
+                "y": 1495
+              }
+            ],
+            "position": 46
+          },
+          {
+            "id": "67",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 510,
+                "y": 1440
+              },
+              {
+                "x": 2390,
+                "y": 1440
+              }
+            ],
+            "position": 64
+          },
+          {
+            "id": "68",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "70",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2180,
+                "y": 1315
+              },
+              {
+                "x": 1435,
+                "y": 1315
+              },
+              {
+                "x": 1435,
+                "y": 2560
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "74",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2110,
+                "y": 1265
+              },
+              {
+                "x": 1180,
+                "y": 1265
+              }
+            ],
+            "position": 66
+          },
+          {
+            "id": "75",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2040,
+                "y": 1215
+              },
+              {
+                "x": 490,
+                "y": 1215
+              }
+            ],
+            "position": 68
+          },
+          {
+            "id": "76",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2390,
+                "y": 1255
+              },
+              {
+                "x": 3185,
+                "y": 1255
+              }
+            ],
+            "position": 66
+          },
+          {
+            "id": "77",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2250,
+                "y": 1365
+              },
+              {
+                "x": 1785,
+                "y": 1365
+              }
+            ],
+            "position": 66
+          },
+          {
+            "id": "78",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2320,
+                "y": 1315
+              },
+              {
+                "x": 2550,
+                "y": 1315
+              }
+            ],
+            "position": 66
+          }
+        ],
+        "softwareSystemId": "5",
+        "dimensions": {
+          "width": 3900,
+          "height": 3660
+        }
+      }
+    ],
+    "deploymentViews": [
+      {
+        "description": "C4 Level 6 — Deployment: 3-узловой кластер kind + Cilium + Istio + Observability",
+        "elements": [
+          {
+            "id": "200",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "201",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "202",
+            "x": 760,
+            "y": 140
+          },
+          {
+            "id": "203",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "204",
+            "x": 1340,
+            "y": 680
+          },
+          {
+            "id": "205",
+            "x": 760,
+            "y": 1260
+          },
+          {
+            "id": "206",
+            "x": 1680,
+            "y": 1260
+          },
+          {
+            "id": "207",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "208",
+            "x": 1360,
+            "y": 2040
+          },
+          {
+            "id": "209",
+            "x": 160,
+            "y": 2040
+          },
+          {
+            "id": "210",
+            "x": 760,
+            "y": 2040
+          },
+          {
+            "id": "211",
+            "x": 1960,
+            "y": 2040
+          },
+          {
+            "id": "212",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "213",
+            "x": 2780,
+            "y": 1260
+          },
+          {
+            "id": "214",
+            "x": 2780,
+            "y": 2040
+          },
+          {
+            "id": "215",
+            "x": 2780,
+            "y": 680
+          }
+        ],
+        "environment": "Kubernetes (kind)",
+        "key": "l6-deployment",
+        "name": "Deployment View: Kubernetes (kind)",
+        "order": 8,
+        "relationships": [
+          {
+            "id": "216",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 985,
+                "y": 575
+              },
+              {
+                "x": 1565,
+                "y": 575
+              }
+            ],
+            "position": 62
+          },
+          {
+            "id": "217",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1420,
+                "y": 1080
+              },
+              {
+                "x": 985,
+                "y": 1080
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "218",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1515,
+                "y": 1410
+              }
+            ],
+            "position": 26
+          },
+          {
+            "id": "219",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "220",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 850,
+                "y": 1810
+              },
+              {
+                "x": 385,
+                "y": 1810
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "221",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 985,
+                "y": 1810
+              }
+            ],
+            "position": 74
+          },
+          {
+            "id": "222",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1090,
+                "y": 1775
+              },
+              {
+                "x": 1435,
+                "y": 1775
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "223",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1160,
+                "y": 1900
+              },
+              {
+                "x": 2085,
+                "y": 1900
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "224",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1980,
+                "y": 1785
+              },
+              {
+                "x": 2235,
+                "y": 1785
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "225",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1815,
+                "y": 1835
+              },
+              {
+                "x": 1685,
+                "y": 1835
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "226",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2630,
+                "y": 2085
+              },
+              {
+                "x": 2630,
+                "y": 1705
+              },
+              {
+                "x": 1185,
+                "y": 1705
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "227",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2550,
+                "y": 2145
+              },
+              {
+                "x": 2550,
+                "y": 1495
+              }
+            ],
+            "position": 46
+          },
+          {
+            "id": "228",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2600,
+                "y": 2210
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "229",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1100,
+                "y": 1140
+              },
+              {
+                "x": 2900,
+                "y": 1140
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "230",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "231",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 3370,
+                "y": 830
+              },
+              {
+                "x": 3370,
+                "y": 2190
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "232",
+            "routing": "Orthogonal",
+            "position": 50
+          }
+        ],
+        "dimensions": {
+          "width": 3710,
+          "height": 2800
+        }
+      },
+      {
+        "description": "C4 Level 7 — Network & Traffic: Edge HA, Rate Limiter, Istio Circuit Breaker, Cilium eBPF Policy",
+        "elements": [
+          {
+            "id": "233",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "234",
+            "x": 140,
+            "y": 140
+          },
+          {
+            "id": "235",
+            "x": 820,
+            "y": 140
+          },
+          {
+            "id": "236",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "237",
+            "x": 1660,
+            "y": 140
+          },
+          {
+            "id": "238",
+            "x": 2340,
+            "y": 140
+          },
+          {
+            "id": "239",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "240",
+            "x": 1860,
+            "y": 800
+          },
+          {
+            "id": "241",
+            "x": 1060,
+            "y": 800
+          },
+          {
+            "id": "242",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "243",
+            "x": 1320,
+            "y": 1480
+          },
+          {
+            "id": "244",
+            "x": 420,
+            "y": 2080
+          },
+          {
+            "id": "245",
+            "x": 1060,
+            "y": 2080
+          },
+          {
+            "id": "246",
+            "x": 1700,
+            "y": 2080
+          },
+          {
+            "id": "247",
+            "x": 2340,
+            "y": 2080
+          },
+          {
+            "id": "248",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "249",
+            "x": 140,
+            "y": 800
+          }
+        ],
+        "environment": "Network & Traffic",
+        "key": "l7-network",
+        "name": "Deployment View: Network & Traffic",
+        "order": 9,
+        "relationships": [
+          {
+            "id": "250",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "251",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "252",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "253",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2480,
+                "y": 665
+              },
+              {
+                "x": 2160,
+                "y": 665
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "254",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2680,
+                "y": 1630
+              }
+            ],
+            "position": 52
+          },
+          {
+            "id": "255",
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "id": "256",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2085,
+                "y": 1330
+              },
+              {
+                "x": 1590,
+                "y": 1330
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "257",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1130,
+                "y": 1630
+              }
+            ],
+            "position": 40
+          },
+          {
+            "id": "258",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1400,
+                "y": 1945
+              },
+              {
+                "x": 645,
+                "y": 1945
+              }
+            ],
+            "position": 58
+          },
+          {
+            "id": "259",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1520,
+                "y": 1875
+              },
+              {
+                "x": 1285,
+                "y": 1875
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "260",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1660,
+                "y": 1875
+              },
+              {
+                "x": 1925,
+                "y": 1875
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "261",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1780,
+                "y": 1945
+              },
+              {
+                "x": 2565,
+                "y": 1945
+              }
+            ],
+            "position": 58
+          },
+          {
+            "id": "262",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1960,
+                "y": 600
+              },
+              {
+                "x": 365,
+                "y": 600
+              }
+            ],
+            "position": 50
+          },
+          {
+            "id": "263",
+            "routing": "Orthogonal",
+            "position": 50
+          }
+        ],
+        "dimensions": {
+          "width": 3050,
+          "height": 2820
+        }
+      }
+    ],
+    "dynamicViews": [
+      {
+        "description": "C4 Level 5 — Dynamic: чтение персонализированной ленты и асинхронный EDA-цикл клика",
+        "elementId": "5",
+        "elements": [
+          {
+            "id": "1",
+            "x": 100,
+            "y": 920
+          },
+          {
+            "id": "6",
+            "x": 840,
+            "y": 970
+          },
+          {
+            "id": "7",
+            "x": 1460,
+            "y": 970
+          },
+          {
+            "id": "12",
+            "x": 3180,
+            "y": 840
+          },
+          {
+            "id": "21",
+            "x": 2200,
+            "y": 840
+          },
+          {
+            "id": "27",
+            "x": 2200,
+            "y": 1360
+          },
+          {
+            "id": "34",
+            "x": 3180,
+            "y": 1360
+          },
+          {
+            "id": "42",
+            "x": 3180,
+            "y": 140
+          },
+          {
+            "id": "44",
+            "x": 1460,
+            "y": 140
+          },
+          {
+            "id": "45",
+            "x": 2200,
+            "y": 140
+          }
+        ],
+        "externalBoundariesVisible": false,
+        "key": "l5-dynamic-feed",
+        "name": "Dynamic View: PulseFeed Platform",
+        "order": 7,
+        "relationships": [
+          {
+            "description": "GET /api/v1/feed/U10197",
+            "id": "54",
+            "order": "1",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 660,
+                "y": 1050
+              }
+            ],
+            "position": 50
+          },
+          {
+            "description": "Ingress-балансировка",
+            "id": "68",
+            "order": "2",
+            "response": false,
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "description": "Проверка Rate Limit",
+            "id": "70",
+            "order": "3",
+            "response": false,
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "description": "Проксирование на FeedService",
+            "id": "77",
+            "order": "4",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1685,
+                "y": 1510
+              }
+            ],
+            "position": 55
+          },
+          {
+            "description": "GET /recommend (Istio CB + Retry)",
+            "id": "141",
+            "order": "5",
+            "response": false,
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "description": "Batch lookup метаданных",
+            "id": "145",
+            "order": "6",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2900,
+                "y": 1440
+              },
+              {
+                "x": 2900,
+                "y": 990
+              }
+            ],
+            "position": 50
+          },
+          {
+            "description": "SELECT articles при cache miss",
+            "id": "105",
+            "order": "7",
+            "response": false,
+            "routing": "Orthogonal",
+            "position": 50
+          },
+          {
+            "description": "POST /api/v1/interactions (click/like)",
+            "id": "54",
+            "order": "8",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 660,
+                "y": 1190
+              }
+            ],
+            "position": 50
+          },
+          {
+            "description": "Приём события",
+            "id": "76",
+            "order": "9",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2040,
+                "y": 1060
+              },
+              {
+                "x": 2040,
+                "y": 990
+              }
+            ],
+            "position": 48
+          },
+          {
+            "description": "Produce user.interactions",
+            "id": "118",
+            "order": "10",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2330,
+                "y": 660
+              }
+            ],
+            "position": 46
+          },
+          {
+            "description": "Cold Archive -> MongoDB",
+            "id": "127",
+            "order": "11",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2520,
+                "y": 660
+              }
+            ],
+            "position": 54
+          },
+          {
+            "description": "Инвалидация кэша ленты",
+            "id": "148",
+            "order": "12",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2790,
+                "y": 290
+              },
+              {
+                "x": 2790,
+                "y": 1390
+              }
+            ],
+            "position": 55
+          },
+          {
+            "description": "Онлайн-обновление профиля и CTR",
+            "id": "159",
+            "order": "13",
+            "response": false,
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 3010,
+                "y": 230
+              },
+              {
+                "x": 3010,
+                "y": 1420
+              }
+            ],
+            "position": 55
+          }
+        ],
+        "dimensions": {
+          "width": 3870,
+          "height": 2120
+        }
+      }
+    ],
+    "systemContextViews": [
+      {
+        "description": "C4 Level 1 — System Context: акторы и внешние связи PulseFeed",
+        "elements": [
+          {
+            "id": "1",
+            "x": 140,
+            "y": 120
+          },
+          {
+            "id": "2",
+            "x": 760,
+            "y": 120
+          },
+          {
+            "id": "3",
+            "x": 2120,
+            "y": 120
+          },
+          {
+            "id": "4",
+            "x": 1380,
+            "y": 170
+          },
+          {
+            "id": "5",
+            "x": 1020,
+            "y": 840
+          },
+          {
+            "id": "47",
+            "x": 1860,
+            "y": 1460
+          }
+        ],
+        "enterpriseBoundaryVisible": true,
+        "key": "l1-context",
+        "name": "System Context View: PulseFeed Platform",
+        "order": 2,
+        "relationships": [
+          {
+            "id": "167",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1245,
+                "y": 1610
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "182",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1980,
+                "y": 1065
+              }
+            ],
+            "position": 28
+          },
+          {
+            "id": "55",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 340,
+                "y": 990
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "57",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 960,
+                "y": 665
+              },
+              {
+                "x": 1150,
+                "y": 665
+              }
+            ],
+            "position": 45
+          },
+          {
+            "id": "59",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2430,
+                "y": 1610
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "63",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2210,
+                "y": 915
+              }
+            ],
+            "position": 28
+          },
+          {
+            "id": "65",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1605,
+                "y": 715
+              },
+              {
+                "x": 1340,
+                "y": 715
+              }
+            ],
+            "position": 45
+          }
+        ],
+        "softwareSystemId": "5",
+        "dimensions": {
+          "width": 2780,
+          "height": 2120
+        }
+      }
+    ],
+    "systemLandscapeViews": [
+      {
+        "description": "System Landscape: PulseFeed, датасет MIND и стек Observability",
+        "elements": [
+          {
+            "id": "1",
+            "x": 140,
+            "y": 120
+          },
+          {
+            "id": "2",
+            "x": 760,
+            "y": 120
+          },
+          {
+            "id": "3",
+            "x": 2120,
+            "y": 120
+          },
+          {
+            "id": "4",
+            "x": 1380,
+            "y": 170
+          },
+          {
+            "id": "5",
+            "x": 1020,
+            "y": 840
+          },
+          {
+            "id": "47",
+            "x": 1860,
+            "y": 1460
+          }
+        ],
+        "enterpriseBoundaryVisible": true,
+        "key": "l0-landscape",
+        "name": "System Landscape View",
+        "order": 1,
+        "relationships": [
+          {
+            "id": "167",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1245,
+                "y": 1610
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "182",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1980,
+                "y": 1065
+              }
+            ],
+            "position": 28
+          },
+          {
+            "id": "55",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 340,
+                "y": 990
+              }
+            ],
+            "position": 55
+          },
+          {
+            "id": "57",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 960,
+                "y": 665
+              },
+              {
+                "x": 1150,
+                "y": 665
+              }
+            ],
+            "position": 45
+          },
+          {
+            "id": "59",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2430,
+                "y": 1610
+              }
+            ],
+            "position": 48
+          },
+          {
+            "id": "63",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 2210,
+                "y": 915
+              }
+            ],
+            "position": 28
+          },
+          {
+            "id": "65",
+            "routing": "Orthogonal",
+            "vertices": [
+              {
+                "x": 1605,
+                "y": 715
+              },
+              {
+                "x": 1340,
+                "y": 715
+              }
+            ],
+            "position": 45
+          }
+        ],
+        "dimensions": {
+          "width": 2780,
+          "height": 2120
+        }
+      }
+    ]
+  }
+}

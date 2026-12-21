@@ -1,0 +1,40 @@
+# Raw downloaded datasets (reproducible via data/prepare_dataset.py)
+data/raw_ebnerd/
+data/raw_mind/
+
+# .NET & IDE build artifacts
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.nupkg
+TestResults/
+
+# Python & Node caches
+**/__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+
+# Load test raw dumps
+loadtest/locust_results*.csv
+loadtest/*.html
+
+# Draft split report files & defense cheatsheet (final report is REPORT.md + PDF)
+report/
+
+# Auto-generated / unused diagram artifacts (source of truth: workspace.dsl + PNGs + UML .mmd)
+diagrams/diagrams.md
+diagrams/png/*-key.png
+diagrams/mermaid/structurizr-*.mmd
+
+# Unused cropped duplicate screenshot
+screenshots/image copy 3.png
+
+# OS & temp files
+.DS_Store
+*.log
+*.tmp
+*.tar

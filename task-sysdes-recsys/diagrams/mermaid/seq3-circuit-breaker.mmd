@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    actor Client as Locust / Читатель
+    participant FS as FeedService
+    participant Envoy as Istio Envoy Sidecar
+    participant RS0 as recsys-pod-0 (Chaos 503)
+    participant RS1 as recsys-pod-1 (Healthy)
+    participant VK as Valkey (Fallback Heuristics)
+
+    Note over RS0: POST /admin/chaos -> enabled=true (HTTP 503)
+
+    Client->>FS: GET /api/v1/feed/U10197?nocache=true
+    FS->>Envoy: GET http://recsys-service:8000/recommend/U10197
+    Envoy->>RS0: Attempt №1
+    RS0-->>Envoy: 503 Service Unavailable (consecutive5xx = 1)
+    Envoy->>RS1: Automatic Retry №1 (VirtualService retryOn: 5xx)
+    RS1-->>Envoy: 200 OK (Hybrid Recs)
+    Envoy-->>FS: 200 OK
+    FS-->>Client: 200 OK (zero user impact)
+
+    Note over Envoy,RS0: На 2-м подряд 503 Envoy исключает RS0 на 30s<br/>(Outlier Ejection -> Alertmanager IstioCircuitBreakerTripped)
+
+    alt Оба пода RecSys недоступны (Circuit Open)
+        FS->>Envoy: GET /recommend/U10197
+        Envoy-->>FS: 503 no healthy upstream (fast-fail)
+        FS->>VK: ZREVRANGE trending:articles 0 9
+        VK-->>FS: Top-10 trending article IDs
+        FS-->>Client: 200 OK {fallbackUsed: true, strategyUsed: "heuristic_valkey_trending"}
+    end

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseFeed — Distributed News Feed &amp; RecSys</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">PulseFeed</span>
+        <span class="brand-sub">C# .NET 8 · Kafka EDA · Python RecSys · Istio</span>
+      </div>
+      <nav class="nav-links">
+        <a href="/reader" style="color: var(--accent); font-weight: 700;">Портал читателя →</a>
+        <a href="/swagger" target="_blank" rel="noopener">Swagger UI</a>
+        <a href="http://localhost:3000" target="_blank" rel="noopener">Grafana</a>
+        <a href="http://localhost:9090" target="_blank" rel="noopener">Prometheus</a>
+        <a href="http://localhost:9093" target="_blank" rel="noopener">Alertmanager</a>
+        <a href="http://localhost:12000" target="_blank" rel="noopener">Hubble eBPF</a>
+      </nav>
+      <div class="status-pills">
+        <span id="gw-status" class="pill pill-neutral">Gateway: ...</span>
+        <span id="rl-status" class="pill pill-mono">RL: —</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="feed">Лента новостей</button>
+      <button class="tab-btn" data-tab="metrics">Офлайн-метрики RecSys</button>
+      <button class="tab-btn" data-tab="analytics">Холодная аналитика &amp; Rate Limiter</button>
+    </div>
+
+    <!-- TAB 1: PERSONALIZED FEED -->
+    <section id="tab-feed" class="tab-panel active">
+      <div class="controls-card">
+        <div class="controls-row">
+          <div class="control-group">
+            <label for="user-select">Читатель (Microsoft MIND English)</label>
+            <div class="inline-inputs">
+              <select id="user-select">
+                <option value="U10197">U10197 (35 кликов MIND)</option>
+                <option value="U10201">U10201 (35 кликов MIND)</option>
+                <option value="U10290">U10290 (35 кликов MIND)</option>
+                <option value="U10381">U10381 (35 кликов MIND)</option>
+                <option value="U10878">U10878 (35 кликов MIND)</option>
+                <option value="U_COLD_START_DEMO">U_COLD_START (новый)</option>
+              </select>
+              <input id="custom-user" type="text" placeholder="или свой ID..." />
+              <button id="btn-cold-user" class="btn btn-secondary" title="Создать нового Cold-Start читателя">+ Новый (Cold Start)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Стратегия рекомендаций</label>
+            <div class="strategy-group" id="strategy-group">
+              <button class="strat-btn active" data-strategy="hybrid">Hybrid ML</button>
+              <button class="strat-btn" data-strategy="content">Content (TF-IDF)</button>
+              <button class="strat-btn" data-strategy="cf">Item-CF</button>
+              <button class="strat-btn" data-strategy="svd">SVD</button>
+              <button class="strat-btn" data-strategy="popular">Popular</button>
+              <button class="strat-btn" data-strategy="category">Same-Category</button>
+            </div>
+          </div>
+
+          <div class="control-group control-actions">
+            <label class="checkbox-label">
+              <input type="checkbox" id="nocache-toggle" />
+              Bypass Valkey Cache
+            </label>
+            <button id="btn-refresh-feed" class="btn btn-primary">Обновить ленту</button>
+          </div>
+        </div>
+
+        <div class="telemetry-bar" id="feed-telemetry">
+          <span>Стратегия: <strong id="tel-strategy">—</strong></span>
+          <span>Кэш Valkey: <strong id="tel-cache">—</strong></span>
+          <span>Fallback: <strong id="tel-fallback">—</strong></span>
+          <span>Задержка API: <strong id="tel-latency">—</strong></span>
+          <span>Показано: <strong id="tel-count">0</strong></span>
+        </div>
+      </div>
+
+      <div class="feed-layout">
+        <div class="feed-main">
+          <div id="feed-list" class="feed-list">
+            <div class="empty-state">Загрузка ленты...</div>
+          </div>
+        </div>
+
+        <aside class="feed-sidebar">
+          <div class="side-card">
+            <div class="side-card-head">
+              <h3>История читателя</h3>
+              <span id="history-source" class="pill pill-mono">—</span>
+            </div>
+            <p class="muted">Обновляется асинхронно через Kafka <code>user.interactions</code> → Valkey / MongoDB Cold.</p>
+            <div id="history-list" class="history-chips"></div>
+          </div>
+
+          <div class="side-card">
+            <h3>Опубликовать новость</h3>
+            <p class="muted">Сохраняется в PostgreSQL и через Kafka <code>articles.published</code> сразу индексируется в RecSys TF-IDF (Item Cold Start).</p>
+            <form id="publish-form" class="publish-form">
+              <input id="pub-title" type="text" placeholder="Заголовок срочной новости..." required />
+              <textarea id="pub-abstract" rows="3" placeholder="Краткий анонс / лид..." required></textarea>
+              <div class="form-row">
+                <select id="pub-category">
+                  <option value="news">news</option>
+                  <option value="sports">sports</option>
+                  <option value="finance">finance</option>
+                  <option value="lifestyle">lifestyle</option>
+                  <option value="entertainment">entertainment</option>
+                  <option value="health">health</option>
+                  <option value="travel">travel</option>
+                  <option value="autos">autos</option>
+                </select>
+                <input id="pub-tags" type="text" placeholder="теги через запятую" value="breaking,live" />
+              </div>
+              <button type="submit" class="btn btn-primary full-width">Опубликовать в Kafka + PG</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: OFFLINE RECSYS METRICS -->
+    <section id="tab-metrics" class="tab-panel">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Офлайн-бенчмарк RecSys (датасет Microsoft MIND-small English)</h2>
+            <p class="muted" id="metrics-subtitle">Загрузка данных из <code>/api/v1/recsys/metrics/offline</code>...</p>
+          </div>
+          <button id="btn-reload-metrics" class="btn btn-secondary">Обновить</button>
+        </div>
+        <div class="table-wrap">
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th>Стратегия</th>
+                <th>P@5</th>
+                <th>P@10</th>
+                <th>R@5</th>
+                <th>R@10</th>
+                <th>NDCG@5</th>
+                <th>NDCG@10</th>
+                <th>HitRate@10</th>
+                <th>Coverage@10</th>
+                <th>ILD@10</th>
+                <th>Cat. Entropy</th>
+                <th>Latency (ms)</th>
+              </tr>
+            </thead>
+            <tbody id="metrics-tbody"></tbody>
+          </table>
+        </div>
+        <div class="bars-grid" id="metrics-bars"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COLD ANALYTICS & RATE LIMITER TEST -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="analytics-grid">
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>Холодное хранилище (MongoDB Cold Archive)</h2>
+              <p class="muted">Агрегация в реальном времени через <code>GET /api/v1/analytics/cold-stats</code></p>
+            </div>
+            <button id="btn-reload-analytics" class="btn btn-secondary">Обновить</button>
+          </div>
+          <div class="kpi-row">
+            <div class="kpi-box">
+              <div class="kpi-label">Архивировано событий</div>
+              <div class="kpi-value" id="cold-interactions">—</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Архивировано статей</div>
+              <div class="kpi-value" id="cold-articles">—</div>
+            </div>
+          </div>
+          <div class="split-bars">
+            <div>
+              <h4>По типам событий</h4>
+              <div id="cold-events-bars" class="bar-list"></div>
+            </div>
+            <div>
+              <h4>Топ категорий</h4>
+              <div id="cold-cats-bars" class="bar-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h2>Интерактивный тест Valkey Rate Limiter</h2>
+          <p class="muted">
+            Отправляет серию из 10 быстрых запросов с заголовком <code>X-RateLimit-Tier: strict</code>
+            (лимит 5 req / 10s в Valkey). Первые 5 пройдут (<code>200 OK</code>), остальные будут отбиты шлюзом (<code>429 Too Many Requests</code>)
+            и отразятся в Grafana.
+          </p>
+          <button id="btn-test-rl" class="btn btn-primary">Запустить Burst-тест (10 запросов)</button>
+          <div id="rl-results" class="rl-results"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SIMILAR ARTICLES MODAL -->
+  <div id="similar-modal" class="modal hidden">
+    <div class="modal-backdrop" id="similar-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <div>
+          <h3>Похожие статьи</h3>
+          <p class="muted" id="similar-source-title"></p>
+        </div>
+        <button id="btn-close-modal" class="btn btn-secondary">Закрыть</button>
+      </div>
+      <div class="similar-controls">
+        <button class="sim-strat-btn active" data-sim-strategy="content">Content (TF-IDF)</button>
+        <button class="sim-strat-btn" data-sim-strategy="cf">Also Read (Item-CF)</button>
+        <button class="sim-strat-btn" data-sim-strategy="category">Same Category</button>
+      </div>
+      <div id="similar-list" class="similar-list"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

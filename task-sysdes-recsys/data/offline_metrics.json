@@ -1,0 +1,91 @@
+{
+  "split": "chronological_80_20_per_user",
+  "evaluated_users": 400,
+  "train_stats": {
+    "articles": 2509,
+    "users": 1000,
+    "interactions": 20870,
+    "training_duration_sec": 0.124,
+    "last_trained_at": "2026-12-15T09:00:44.947121Z"
+  },
+  "strategies": {
+    "popular": {
+      "precision_at_5": 0.0085,
+      "precision_at_10": 0.009,
+      "recall_at_5": 0.0073,
+      "recall_at_10": 0.0158,
+      "ndcg_at_5": 0.0092,
+      "ndcg_at_10": 0.0132,
+      "hit_rate_at_10": 0.085,
+      "catalog_coverage_at_10": 0.006,
+      "intra_list_diversity_at_10": 0.9897,
+      "category_entropy_at_10": 2.4948,
+      "avg_inference_ms": 0.023
+    },
+    "category": {
+      "precision_at_5": 0.0125,
+      "precision_at_10": 0.0123,
+      "recall_at_5": 0.0119,
+      "recall_at_10": 0.0227,
+      "ndcg_at_5": 0.0118,
+      "ndcg_at_10": 0.017,
+      "hit_rate_at_10": 0.1125,
+      "catalog_coverage_at_10": 0.0674,
+      "intra_list_diversity_at_10": 0.9539,
+      "category_entropy_at_10": 0.0,
+      "avg_inference_ms": 0.068
+    },
+    "content": {
+      "precision_at_5": 0.012,
+      "precision_at_10": 0.0117,
+      "recall_at_5": 0.0108,
+      "recall_at_10": 0.0212,
+      "ndcg_at_5": 0.0137,
+      "ndcg_at_10": 0.0186,
+      "hit_rate_at_10": 0.1075,
+      "catalog_coverage_at_10": 0.493,
+      "intra_list_diversity_at_10": 0.8682,
+      "category_entropy_at_10": 0.9119,
+      "avg_inference_ms": 0.105
+    },
+    "cf": {
+      "precision_at_5": 0.008,
+      "precision_at_10": 0.0088,
+      "recall_at_5": 0.0064,
+      "recall_at_10": 0.0144,
+      "ndcg_at_5": 0.0089,
+      "ndcg_at_10": 0.0122,
+      "hit_rate_at_10": 0.08,
+      "catalog_coverage_at_10": 0.4619,
+      "intra_list_diversity_at_10": 0.9877,
+      "category_entropy_at_10": 2.1265,
+      "avg_inference_ms": 0.205
+    },
+    "svd": {
+      "precision_at_5": 0.005,
+      "precision_at_10": 0.0068,
+      "recall_at_5": 0.004,
+      "recall_at_10": 0.0111,
+      "ndcg_at_5": 0.005,
+      "ndcg_at_10": 0.0085,
+      "hit_rate_at_10": 0.065,
+      "catalog_coverage_at_10": 0.1068,
+      "intra_list_diversity_at_10": 0.9885,
+      "category_entropy_at_10": 2.1277,
+      "avg_inference_ms": 0.041
+    },
+    "hybrid": {
+      "precision_at_5": 0.0135,
+      "precision_at_10": 0.0112,
+      "recall_at_5": 0.0117,
+      "recall_at_10": 0.0196,
+      "ndcg_at_5": 0.0138,
+      "ndcg_at_10": 0.0171,
+      "hit_rate_at_10": 0.1075,
+      "catalog_coverage_at_10": 0.3356,
+      "intra_list_diversity_at_10": 0.9486,
+      "category_entropy_at_10": 1.9975,
+      "avg_inference_ms": 0.318
+    }
+  }
+}

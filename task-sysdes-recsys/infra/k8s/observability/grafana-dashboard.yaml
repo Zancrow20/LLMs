@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: observability
+data:
+  pulsefeed-overview.json: |
+    {
+      "uid": "pulsefeed-overview",
+      "title": "PulseFeed — Platform, Kafka, Istio Circuit Breaker & RecSys",
+      "tags": ["pulsefeed", "kafka", "istio", "recsys", "ratelimit"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "refresh": "5s",
+      "time": { "from": "now-15m", "to": "now" },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Gateway Rate Limiter (Allowed vs 429 Rejected req/s)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (decision) (rate(gateway_rate_limiter_requests_total[30s]))", "legendFormat": "{{decision}}" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "reqps" } }
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Istio Service Mesh RPS by Destination & Status Code",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (destination_service_name, response_code) (rate(istio_requests_total{reporter=\"source\"}[30s]))", "legendFormat": "{{destination_service_name}} [{{response_code}}]" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "reqps" } }
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Istio Circuit Breaker — Outlier Ejections & Upstream Retries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "max by (cluster_name) (envoy_cluster_outlier_detection_ejections_active{cluster_name=~\"outbound.*recsys-service.*\"})", "legendFormat": "Ejected RecSys Pods (CB Active)" },
+            { "expr": "sum(rate(envoy_cluster_upstream_rq_retry{cluster_name=~\"outbound.*recsys-service.*\"}[30s]))", "legendFormat": "Istio Retries / sec" },
+            { "expr": "sum(rate(feed_recsys_fallback_total[30s]))", "legendFormat": "FeedService Heuristic Fallbacks / sec" }
+          ]
+        },
+        {
+          "id": 4, "type": "timeseries", "title": "Kafka Produce & End-to-End Consumer Latency (p95)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "histogram_quantile(0.95, sum by (le, topic) (rate(pulsefeed_kafka_produce_duration_seconds_bucket[1m])))", "legendFormat": "Produce p95 ({{topic}})" },
+            { "expr": "histogram_quantile(0.95, sum by (le, topic) (rate(pulsefeed_kafka_e2e_lag_seconds_bucket[1m])))", "legendFormat": "E2E Lag p95 ({{topic}})" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "s" } }
+        },
+        {
+          "id": 5, "type": "timeseries", "title": "Kafka Topic Throughput & Consumer Group Lag",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (topic) (rate(pulsefeed_kafka_messages_produced_total[30s]))", "legendFormat": "Produced/s ({{topic}})" },
+            { "expr": "sum by (topic) (rate(pulsefeed_kafka_messages_consumed_total[30s]))", "legendFormat": "Consumed/s ({{topic}})" },
+            { "expr": "sum by (consumergroup, topic) (kafka_consumergroup_lag)", "legendFormat": "Queue Lag ({{consumergroup}}/{{topic}})" }
+          ]
+        },
+        {
+          "id": 6, "type": "timeseries", "title": "Kafka Partition Current Offsets (Queue Fill)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (topic) (kafka_topic_partition_current_offset{topic=~\"articles.*|user.*\"})", "legendFormat": "Total Messages ({{topic}})" }
+          ]
+        },
+        {
+          "id": 7, "type": "timeseries", "title": "RecSys Inference Latency (p95 by Strategy)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "histogram_quantile(0.95, sum by (le, strategy) (rate(recsys_inference_duration_seconds_bucket[1m])))", "legendFormat": "p95 {{strategy}}" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "s" } }
+        },
+        {
+          "id": 8, "type": "timeseries", "title": "RecSys Strategy Mix & Feed Cache Hits",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (strategy) (rate(recsys_recommendations_served_total[30s]))", "legendFormat": "RecSys {{strategy}}" },
+            { "expr": "sum by (cache_hit) (rate(feed_requests_total[30s]))", "legendFormat": "Feed CacheHit={{cache_hit}}" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "reqps" } }
+        },
+        {
+          "id": 9, "type": "timeseries", "title": "Online Business Signals — Interactions by Strategy & Event Type",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (strategy, event_type) (rate(recsys_online_interactions_total[1m]))", "legendFormat": "{{strategy}} / {{event_type}}" }
+          ]
+        },
+        {
+          "id": 10, "type": "stat", "title": "RecSys Catalog & Active Users + Valkey Cache Hit %",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "max(recsys_catalog_size)", "legendFormat": "Indexed Articles" },
+            { "expr": "max(recsys_active_users)", "legendFormat": "Active Users" },
+            { "expr": "100 * sum(rate(pulsefeed_cache_operations_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(pulsefeed_cache_operations_total[5m])), 0.001)", "legendFormat": "Valkey Cache Hit %" }
+          ]
+        }
+      ]
+    }
